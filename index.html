@@ -717,6 +717,12 @@ nav .navstart .ns-ic{display:none}
 .mc-f{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:2px} .mc-d .mc-f{position:absolute;bottom:4px;left:50%;transform:translateX(-50%)}
 .mc-f.ok{background:var(--moss)} .mc-f.lo{background:var(--accent)} .mc-f.hi{background:#dc2626}
 .mc-leg{line-height:1.8}
+.mck{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;margin:8px 0 12px}
+.mck-b{display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 10px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mck-b.on{border-color:var(--moss);background:var(--moss-soft)}
+.mck-c{flex-shrink:0;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:14px;background:#fff}
+.mck-b.on .mck-c{background:var(--moss);border-color:var(--moss);color:#052e16}
+.mck-t{display:flex;flex-direction:column;min-width:0;line-height:1.25} .mck-t b{font-size:14px}
 .mc-stats{grid-template-columns:repeat(2,minmax(0,1fr))} .mc-stats .stat b{font-size:19px;line-height:1.2} .mc-stats .stat small{font-size:12px;font-weight:500}
 .hw-sum{text-align:center;margin:2px 0 10px}
 .hw-today{display:flex;align-items:center;gap:10px;background:var(--elev);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
@@ -936,15 +942,173 @@ function normalize(s) {
   return s;
 }
 
+/* ---------- Copies de sécurité, validation des sauvegardes, fusion (ajout) ---------- */
+// Clés SÉPARÉES de muscu.v1 : elles ne changent jamais le format des données.
+const SAFE = {raw: KEY + '.corrompu', import: KEY + '.avant-import', merge: KEY + '.avant-fusion'};
+let REV = 0;          // +1 à chaque changement des données : permet de voir si quelque chose a changé pendant un envoi
+let LOAD_FAIL = false; // les données locales étaient illisibles au démarrage
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+// copie brute d'un stockage illisible : elle n'est jamais écrasée par les routines par défaut
+function keepRaw(raw) {
+  try {
+    const old = localStorage.getItem(SAFE.raw);
+    if (old === raw) return;
+    if (old) localStorage.setItem(SAFE.raw + '.prec', old);
+    localStorage.setItem(SAFE.raw, raw);
+  } catch (e) {}
+}
+// copie de l'état actuel avant de le remplacer (import, restauration, fusion) ; renvoie false si elle n'a pas pu être gardée
+function keepCopy(slot, why) {
+  try { localStorage.setItem(SAFE[slot], JSON.stringify({at: new Date().toISOString(), why, raw: JSON.stringify(S)})); return true; }
+  catch (e) { return false; }
+}
+function readCopy(slot) {
+  try { const c = JSON.parse(localStorage.getItem(SAFE[slot])); return c && typeof c.raw === 'string' ? c : null; } catch (e) { return null; }
+}
+// Vérifie (et nettoie au besoin) une sauvegarde venue d'un fichier ou de GitHub. {err} si elle est inutilisable, sinon {s, notes}.
+// Une sauvegarde bien formée ressort à l'identique.
+function cleanBackup(s) {
+  const notes = [], fix = (o, k) => { if (o[k] != null && typeof o[k] !== 'number') o[k] = +o[k] || 0; };
+  if (!isObj(s)) return {err: "ce n'est pas une sauvegarde Muscu"};
+  if (+s.v > VERSION) return {err: "elle vient d'une version plus récente de l'appli"};
+  if (!Array.isArray(s.routines)) return {err: 'la liste des routines manque'};
+  if (!Array.isArray(s.history)) return {err: "l'historique manque"};
+  const rid = new Set();
+  for (const [i, r] of s.routines.entries()) {
+    if (!isObj(r) || !Array.isArray(r.exercises)) return {err: `la routine ${i + 1} est invalide`};
+    if (typeof r.name !== 'string') r.name = String(r.name ?? '');
+    if (!r.id || rid.has(r.id)) r.id = uid();
+    rid.add(r.id);
+    for (const [j, e] of r.exercises.entries()) {
+      if (!isObj(e)) return {err: `routine ${i + 1} : l'exercice ${j + 1} est invalide`};
+      if (typeof e.name !== 'string') e.name = String(e.name ?? '');
+      if (Array.isArray(e.sets)) {
+        if (!e.sets.every(isObj)) return {err: `routine ${i + 1} : séries invalides (exercice ${j + 1})`};
+        for (const x of e.sets) for (const k of ['w', 'r', 's']) fix(x, k);
+      } else if (e.sets != null && typeof e.sets !== 'number') return {err: `routine ${i + 1} : séries invalides (exercice ${j + 1})`};
+    }
+  }
+  const hid = new Set();
+  for (const [i, h] of s.history.entries()) {
+    if (!isObj(h) || !Array.isArray(h.ex)) return {err: `la séance ${i + 1} de l'historique est invalide`};
+    if (!(typeof h.date === 'string' || typeof h.date === 'number') || isNaN(new Date(h.date).getTime())) return {err: `la séance ${i + 1} n'a pas de date valide`};
+    if (!h.id || hid.has(h.id)) h.id = uid();
+    hid.add(h.id);
+    if (typeof h.title !== 'string') h.title = String(h.title ?? 'Séance');
+    fix(h, 'dur');
+    for (const [j, e] of h.ex.entries()) {
+      if (!isObj(e) || !Array.isArray(e.sets) || !e.sets.every(isObj)) return {err: `séance ${i + 1} : l'exercice ${j + 1} est invalide`};
+      if (typeof e.name !== 'string') e.name = String(e.name ?? '');
+      for (const x of e.sets) for (const k of ['w', 'r', 's']) fix(x, k);
+    }
+  }
+  if (s.active != null) {
+    const a = s.active;
+    if (isObj(a) && Array.isArray(a.ex) && typeof a.startedAt === 'number' && a.ex.every(e => isObj(e) && Array.isArray(e.sets) && e.sets.every(isObj))) {
+      if (typeof a.pausedTotal !== 'number') a.pausedTotal = +a.pausedTotal || 0;
+      if (typeof a.title !== 'string') a.title = String(a.title ?? 'Séance');
+      for (const e of a.ex) { if (typeof e.name !== 'string') e.name = String(e.name ?? ''); for (const x of e.sets) for (const k of ['w', 'r', 's']) fix(x, k); }
+    } else { s.active = null; notes.push('séance en cours ignorée'); }
+  }
+  if (s.cardioLive != null && !(isObj(s.cardioLive) && typeof s.cardioLive.start === 'number')) { s.cardioLive = null; notes.push('cardio en cours ignoré'); }
+  for (const k of ['weights', 'journal', 'rest', 'food']) if (s[k] != null && !isObj(s[k])) { delete s[k]; notes.push(k + ' ignoré'); }
+  if (s.weights) for (const [d, v] of Object.entries(s.weights)) if (typeof v !== 'number' || !isFinite(v)) delete s.weights[d];
+  if (s.journal) for (const [d, v] of Object.entries(s.journal)) if (!isObj(v)) delete s.journal[d];
+  if (s.food) for (const [d, L] of Object.entries(s.food)) {
+    if (!Array.isArray(L)) { delete s.food[d]; continue; }
+    s.food[d] = L.filter(isObj);
+    for (const x of s.food[d]) {
+      if (!x.id) x.id = uid();
+      if (typeof x.n !== 'string') x.n = String(x.n ?? '');
+      for (const k of ['k', 'p', 'c', 'f', 'g']) if (typeof x[k] !== 'number') x[k] = +x[k] || 0;
+      if (typeof x.t !== 'number') x.t = new Date(d + 'T12:00').getTime() || Date.now();
+      if (x.per != null) { if (!isObj(x.per)) delete x.per; else for (const k of ['k', 'p', 'c', 'f']) if (typeof x.per[k] !== 'number') x.per[k] = +x.per[k] || 0; }
+    }
+  }
+  if (s.foodRecent != null) { if (Array.isArray(s.foodRecent)) s.foodRecent = s.foodRecent.filter(x => isObj(x) && typeof x.n === 'string' && isObj(x.per)); else delete s.foodRecent; }
+  if (s.program != null) { if (!isObj(s.program)) delete s.program; else if (!isObj(s.program.done)) s.program.done = {}; }
+  return {s, notes};
+}
+// remplace l'état en mémoire ET dans le stockage
+function adoptState(n) {
+  S = n; allCache = null; REV++;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('⚠ Sauvegarde impossible'); }
+}
+function downloadText(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
+  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast('Fichier téléchargé');
+}
+
+/* Fusion de deux appareils (conflit de synchro GitHub). Accord à 3 : la « base » est ce qui était identique des deux côtés à la
+   dernière synchro (empreintes, gardées dans muscu.github.base, pas dans les données). Séances, routines et repas : union par
+   identifiant ; supprimé d'un côté (et pas modifié de l'autre) = supprimé ; modifié ici = ma version ; modifié seulement
+   là-bas = sa version. Poids, journal, repos : union, ma valeur gagne. La séance en cours reste celle de cet appareil. */
+function hash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const hx = x => hash(JSON.stringify(x));
+const hasKey = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+// les repas du plan sont écrits d'office sur chaque appareil avec des id différents : même repas = même jour + même nom
+const foodKey = (day, x) => x.src === 'plan' ? 'plan|' + day + '|' + x.n : x.id;
+function ghBase(s) {
+  const m = (a, k) => { const o = {}; for (const x of a || []) o[k(x)] = hx(x); return o; };
+  const f = {};
+  for (const [d, L] of Object.entries(s.food || {})) for (const x of L || []) f[foodKey(d, x)] = hx(x);
+  return {h: m(s.history, x => x.id), r: m(s.routines, x => x.id), f};
+}
+function mergeColl(local, remote, base, key) {
+  base = base || {};
+  const rm = new Map(remote.map(x => [key(x), x])), lk = new Set(local.map(key)), out = [];
+  for (const x of local) {
+    const k = key(x), y = rm.get(k), same = hasKey(base, k) && base[k] === hx(x);
+    if (!y) { if (!same) out.push(x); }   // supprimé sur l'autre appareil : on le retire, sauf si je l'ai modifié depuis
+    else out.push(same ? y : x);
+  }
+  for (const y of remote) { const k = key(y); if (!lk.has(k) && !hasKey(base, k)) out.push(y); }   // nouveau là-bas (s'il était dans la base, je l'ai supprimé ici)
+  return out;
+}
+function mergeStates(L, R, base) {
+  base = base || {};
+  const M = {...R, ...L, v: VERSION};
+  M.routines = mergeColl(L.routines || [], R.routines || [], base.r, x => x.id);
+  M.history = mergeColl(L.history || [], R.history || [], base.h, x => x.id).sort((a, b) => new Date(b.date) - new Date(a.date));
+  const days = new Set([...Object.keys(L.food || {}), ...Object.keys(R.food || {})]), food = {};
+  for (const d of days) food[d] = mergeColl((L.food || {})[d] || [], (R.food || {})[d] || [], base.f, x => foodKey(d, x));
+  if (days.size) M.food = food;
+  for (const k of ['weights', 'journal', 'rest']) if (L[k] || R[k]) M[k] = {...(R[k] || {}), ...(L[k] || {})};
+  if ('active' in L || 'active' in R) M.active = L.active || null;
+  if ('cardioLive' in L || 'cardioLive' in R) M.cardioLive = L.cardioLive || null;
+  if (L.program && R.program && L.program.id === R.program.id) {
+    const done = {...(L.program.done || {})};
+    for (const [k, id] of Object.entries(R.program.done || {})) if (!(k in done) && (id === 'manuel' || M.history.some(h => h.id === id))) done[k] = id;
+    M.program = {...R.program, ...L.program, done};
+  } else if (!L.program && R.program) M.program = R.program;
+  if (L.foodAuto && R.foodAuto) M.foodAuto = L.foodAuto < R.foodAuto ? L.foodAuto : R.foodAuto;
+  if (L.mig1130 && R.mig1130) M.mig1130 = true; else delete M.mig1130;   // la migration est sans danger si on la rejoue
+  if (L.foodRecent || R.foodRecent) {
+    const seen = new Set(), rec = [];
+    for (const x of [...(L.foodRecent || []), ...(R.foodRecent || [])]) if (!seen.has(x.n)) { seen.add(x.n); rec.push(x); }
+    M.foodRecent = rec.slice(0, 12);
+  }
+  return M;
+}
+
 /* ---------- Stockage ---------- */
 function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.routines)) {
-      if (migrate(s)) localStorage.setItem(KEY, JSON.stringify(s));
-      return s;
-    }
-  } catch (e) {}
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) {}
+  if (raw) {
+    try {
+      const s = JSON.parse(raw);
+      if (s && Array.isArray(s.routines)) {
+        const changed = migrate(s);
+        if (changed) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+        return s;
+      }
+    } catch (e) {}
+    // des données existent mais ne sont pas lisibles : on garde une copie brute AVANT que les routines par défaut ne les remplacent
+    keepRaw(raw); LOAD_FAIL = true;
+  }
   return {v: VERSION, routines: defaultRoutines(), history: [], active: null};
 }
 // v1-v2 : routines mal choisies → remplacées ; v3 (3 routines P2S1, peut-être modifiées) → on garde et on ajoute les autres
@@ -959,6 +1123,7 @@ function migrate(s) {
 }
 let S = load();
 function save() {
+  REV++;
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch (e) { if (!cloud) toast('⚠ Sauvegarde impossible'); }
   allCache = null;
@@ -1074,22 +1239,33 @@ const GH_KEY = 'muscu.github';
 const GH_DEFAULT_REPO = 'Simon256px/muscu-donnees', GH_FILE = 'muscu.json';
 function ghConf() { try { return JSON.parse(localStorage.getItem(GH_KEY)) || {}; } catch (e) { return {}; } }
 function ghSet(patch) { const c = {...ghConf(), ...patch}; try { localStorage.setItem(GH_KEY, JSON.stringify(c)); } catch (e) {} return c; }
-let ghBusy = false, ghMsg = '';
-async function ghApi(method, path, body) {
-  const c = ghConf();
-  const r = await fetch('https://api.github.com/repos/' + c.repo + path, {
-    method, cache: 'no-store',
-    headers: {'Authorization': 'Bearer ' + c.token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
-      ...(body ? {'Content-Type': 'application/json'} : {})},
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = r.status === 204 ? null : await r.json().catch(() => null);
-  return {status: r.status, data};
+let ghBusy = false, ghAgain = false, ghMsg = '';
+const GH_TIMEOUT = 20000, GH_BASE = GH_KEY + '.base';
+// la « base » de la fusion (empreintes de ce qui était identique à la dernière synchro) est gardée à part : elle ne grossit pas muscu.github
+function ghBaseGet() { try { return JSON.parse(localStorage.getItem(GH_BASE)); } catch (e) { return null; } }
+function ghBaseSet(b) { try { if (b) localStorage.setItem(GH_BASE, JSON.stringify(b)); else localStorage.removeItem(GH_BASE); } catch (e) {} }
+async function ghApi(method, path, body, opt) {
+  const c = ghConf(), raw = !!(opt && opt.raw), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), GH_TIMEOUT);
+  try {
+    const r = await fetch('https://api.github.com/repos/' + c.repo + path, {
+      method, cache: 'no-store', signal: ctl.signal,
+      headers: {'Authorization': 'Bearer ' + c.token, 'Accept': raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+        ...(body ? {'Content-Type': 'application/json'} : {})},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (raw) return {status: r.status, data: r.status === 200 ? await r.text() : null};
+    const data = r.status === 204 ? null : await r.json().catch(() => null);
+    return {status: r.status, data};
+  } finally { clearTimeout(timer); }
 }
 // texte ↔ base64 en UTF-8 (accents compris)
 function toB64(text) { const b = new TextEncoder().encode(text); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); }
 function fromB64(b64) { const s = atob(b64.replace(/\s/g, '')); return new TextDecoder().decode(Uint8Array.from(s, ch => ch.charCodeAt(0))); }
 function ghError(status) {
+  if (status === -1) return 'Le fichier sur GitHub est illisible : rien n\'a été écrasé.';
+  if (status === -2) return 'Le fichier sur GitHub n\'est pas une sauvegarde Muscu utilisable : rien n\'a été écrasé.';
+  if (status === -3) return 'Envoi bloqué : tes données locales étaient illisibles au dernier démarrage. Récupère depuis GitHub ou importe une sauvegarde, pour ne pas écraser ta sauvegarde en ligne.';
+  if (status === 409 || status === 422) return 'GitHub a refusé l\'envoi (conflit) : réessaie dans un instant.';
   if (status === 401) return 'Clé refusée : elle est fausse ou a expiré. Crée-en une nouvelle sur GitHub.';
   if (status === 403 || status === 404) return 'La clé n\'a pas accès au dépôt ' + ghConf().repo + ' (vérifie « Contents : Read and write »).';
   if (status === 0) return 'Pas d\'internet : l\'envoi se fera plus tard.';
@@ -1101,44 +1277,74 @@ async function ghCheck() {
   catch (e) { return ghError(0); }
 }
 async function ghPush(message) {
-  const c = ghConf();
-  if (!c.token || ghBusy) return;
+  const c0 = ghConf();
+  if (!c0.token) return;
+  if (ghBusy) { ghAgain = true; return; }   // un envoi est en cours : on en refera un juste après, avec les dernières modifications
   ghBusy = true; ghMsg = '';
-  const body = JSON.stringify({app: 'Muscu', savedAt: new Date().toISOString(), data: S}, null, 1);
+  let ok = false, merged = false;
   try {
-    let sha = c.sha;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    if (c0.blocked) throw {status: -3};
+    let sha = c0.sha || undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const rev0 = REV, base = ghBase(S);
+      const body = JSON.stringify({app: 'Muscu', savedAt: new Date().toISOString(), data: S});
       const r = await ghApi('PUT', '/contents/' + GH_FILE, {message: message || 'Sauvegarde Muscu', content: toB64(body), ...(sha ? {sha} : {})});
       if (r.status === 200 || r.status === 201) {
-        ghSet({sha: r.data.content.sha, lastPush: new Date().toISOString(), pending: false, error: ''});
-        setSync('gh');
+        // « à jour » seulement si rien n'a changé pendant l'envoi
+        ghSet({sha: r.data.content.sha, lastPush: new Date().toISOString(), pending: REV !== rev0, error: ''});
+        ghBaseSet(base);
+        if (REV !== rev0) ghAgain = true;
+        setSync('gh'); ok = true;
         return;
       }
-      // le fichier a changé ailleurs (ou n'est pas connu ici) : on relit son empreinte et on réessaie
-      if ((r.status === 409 || r.status === 422) && attempt === 0) {
-        const g = await ghApi('GET', '/contents/' + GH_FILE);
-        sha = g.status === 200 ? g.data.sha : undefined;
+      // le fichier a changé ailleurs (ou n'est pas connu ici) : on le relit et on FUSIONNE, on n'écrase jamais
+      if ((r.status === 409 || r.status === 422) && attempt < 2) {
+        const remote = await ghPull();
+        if (remote) {
+          const chk = cleanBackup(remote.data);
+          if (chk.err) throw {status: -2};
+          keepCopy('merge', 'fusion avec GitHub');
+          adoptState(mergeStates(S, chk.s, ghBaseGet()));
+          merged = true;
+        }
+        sha = remote ? remote._sha : undefined;
         continue;
       }
       throw {status: r.status};
     }
+    throw {status: 409};
   } catch (e) {
     ghMsg = ghError(e && e.status !== undefined ? e.status : 0);
     ghSet({pending: true, error: ghMsg});
     setSync('err');
-  } finally { ghBusy = false; if (view === 'routines') rerender(); }
+  } finally {
+    ghBusy = false;
+    if (merged) { toast('Fusion avec GitHub : les données des deux appareils sont réunies', 3500); rerender(); }
+    else if (view === 'routines') rerender();
+    if (ok && ghAgain) { ghAgain = false; setTimeout(() => ghPush('Sauvegarde automatique'), 400); } else ghAgain = false;
+  }
 }
-// lit le fichier du dépôt ; null s'il n'existe pas encore
+// lit le fichier du dépôt, même au-delà de 1 Mo ; null s'il n'existe pas encore ; lève {status} si illisible (status -1)
+// ne retient PAS l'empreinte du fichier (_sha) : seul un envoi ou une restauration réussis la retiennent, sinon une simple lecture désarmerait la détection de conflit
 async function ghPull() {
   const r = await ghApi('GET', '/contents/' + GH_FILE);
   if (r.status === 404) return null;
-  if (r.status !== 200) throw {status: r.status};
-  ghSet({sha: r.data.sha});
-  return JSON.parse(fromB64(r.data.content));
+  if (r.status !== 200 || !r.data) throw {status: r.status};
+  let text;
+  if (r.data.encoding === 'base64' && r.data.content) text = fromB64(r.data.content);
+  else {   // fichier > 1 Mo : l'API ne renvoie pas le contenu, on le demande en brut
+    const raw = await ghApi('GET', '/contents/' + GH_FILE, null, {raw: true});
+    if (raw.status !== 200 || typeof raw.data !== 'string') throw {status: raw.status};
+    text = raw.data;
+  }
+  let j; try { j = JSON.parse(text); } catch (e) { throw {status: -1}; }
+  if (!isObj(j)) throw {status: -2};
+  j._sha = r.data.sha;
+  return j;
 }
 function ghMarkPending() { if (ghConf().token) ghSet({pending: true}); }
 // au lancement ou au retour d'internet : envoie ce qui n'a pas pu partir
-function ghRetry() { const c = ghConf(); if (c.token && c.pending && navigator.onLine !== false) ghPush('Sauvegarde automatique'); }
+function ghRetry() { const c = ghConf(); if (c.token && c.pending && !c.blocked && navigator.onLine !== false) ghPush('Sauvegarde automatique'); }
 window.addEventListener('online', ghRetry);
 function ghCard() {
   const c = ghConf();
@@ -1164,22 +1370,30 @@ async function ghSaveKey() {
   const token = ($('#ghtoken').value || '').trim(), repo = (($('#ghrepo') && $('#ghrepo').value) || GH_DEFAULT_REPO).trim();
   if (!token) { ghMsg = 'Colle d\'abord ta clé GitHub.'; return render(); }
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { ghMsg = 'Le dépôt doit s\'écrire « compte/nom », par exemple ' + GH_DEFAULT_REPO + '.'; return render(); }
-  ghSet({token, repo, sha: '', pending: true, error: ''});
+  ghSet({token, repo, sha: '', pending: true, error: ''}); ghBaseSet(null);
   toast('Vérification de la clé…');
   const err = await ghCheck();
   if (err) { try { localStorage.removeItem(GH_KEY); } catch (e) {} ghMsg = err; return render(); }
   ghMsg = '';
-  // des données existent déjà sur GitHub (nouveau téléphone, réinstallation) ? on demande quoi garder
+  // des données existent déjà sur GitHub (nouveau téléphone, réinstallation) ? on demande quoi garder. Lecture impossible = on n'envoie RIEN.
   let remote = null;
-  try { remote = await ghPull(); } catch (e) {}
-  if (remote && remote.data && Array.isArray(remote.data.routines)) {
+  try { remote = await ghPull(); }
+  catch (e) { ghMsg = ghError(e && e.status !== undefined ? e.status : 0); ghSet({pending: true, error: ghMsg}); return render(); }
+  if (remote) {
+    const chk = cleanBackup(remote.data);
+    if (chk.err) { ghMsg = ghError(-2) + ' (' + chk.err + ')'; ghSet({pending: true, error: ghMsg}); return render(); }
     modal(`<h2>Des données existent déjà sur GitHub</h2>
-      <p>Sauvegarde du ${esc(fmtDate(remote.savedAt))} : ${remote.data.history.length} séance(s) enregistrée(s) dans l'appli.</p>
-      <p class="small muted">Ce téléphone en a ${S.history.length}. Choisis lesquelles garder.</p>
-      <div class="row" style="margin-top:16px"><button class="btn primary" id="ghuse">⬇ Récupérer celles de GitHub</button>
-        <button class="btn" id="ghkeep">⬆ Garder celles du téléphone</button></div>`);
-    $('#ghuse').onclick = () => { closeModal(); ghApply(remote); };
-    $('#ghkeep').onclick = () => { closeModal(); ghPush('Sauvegarde depuis le téléphone'); render(); };
+      <p>Sauvegarde du ${esc(fmtDate(remote.savedAt))} : ${chk.s.history.length} séance(s) enregistrée(s) dans l'appli.</p>
+      <p class="small muted">Ce téléphone en a ${S.history.length}. Choisis lesquelles garder (une copie de sécurité de ce téléphone est gardée).</p>
+      <div class="row" style="margin-top:16px"><button class="btn primary" id="ghmerge">⇄ Garder les deux (fusion)</button>
+        <button class="btn" id="ghuse">⬇ Récupérer celles de GitHub</button>
+        <button class="btn" id="ghkeep">⬆ Garder celles du téléphone (remplace GitHub)</button></div>`);
+    $('#ghuse').onclick = () => { closeModal(); ghApply({...remote, data: chk.s}); };
+    $('#ghkeep').onclick = () => { closeModal(); ghSet({sha: remote._sha}); ghPush('Sauvegarde depuis le téléphone'); render(); };
+    $('#ghmerge').onclick = () => {
+      closeModal(); keepCopy('merge', 'fusion à la connexion');
+      adoptState(mergeStates(S, chk.s, null)); ghSet({sha: remote._sha}); ghUnblock(); ghPush('Fusion des données'); render();
+    };
     return render();
   }
   toast('Clé enregistrée');
@@ -1187,12 +1401,12 @@ async function ghSaveKey() {
   ghPush('Première sauvegarde');
 }
 function ghApply(remote) {
-  const d = remote.data;
-  if (!d || !Array.isArray(d.routines) || !Array.isArray(d.history)) { toast('Le fichier sur GitHub n\'est pas une sauvegarde Muscu'); return; }
-  migrate(d);
-  S = d; allCache = null;
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-  ghSet({pending: false, error: '', lastPush: remote.savedAt});
+  const chk = cleanBackup(remote && remote.data);
+  if (chk.err) { toast('Sauvegarde GitHub inutilisable : ' + chk.err, 4000); return; }
+  if (!keepCopy('import', 'restauration depuis GitHub')) { toast('Pas assez de place pour garder une copie de sécurité : exporte d\'abord tes données', 4500); return; }
+  const d = chk.s; migrate(d);
+  adoptState(d);
+  ghSet({sha: remote._sha || '', pending: false, error: '', lastPush: remote.savedAt}); ghBaseSet(ghBase(S)); ghUnblock();
   toast('Données récupérées depuis GitHub');
   render();
 }
@@ -1200,7 +1414,9 @@ async function ghAskPull() {
   let remote;
   try { remote = await ghPull(); } catch (e) { ghMsg = ghError(e && e.status !== undefined ? e.status : 0); return render(); }
   if (!remote) { toast('Rien sur GitHub pour l\'instant : envoie d\'abord tes données'); return; }
-  confirmBox(`Remplacer les données de cet appareil par la sauvegarde GitHub du ${esc(fmtDate(remote.savedAt))} (${remote.data.history.length} séance(s)) ?`, () => ghApply(remote), 'Récupérer');
+  const chk = cleanBackup(remote.data);
+  if (chk.err) { ghMsg = ghError(-2) + ' (' + chk.err + ')'; return render(); }
+  confirmBox(`Remplacer les données de cet appareil par la sauvegarde GitHub du ${esc(fmtDate(remote.savedAt))} (${chk.s.history.length} séance(s)) ? Une copie de sécurité des données actuelles est gardée.`, () => ghApply({...remote, data: chk.s}), 'Récupérer');
 }
 
 /* ---------- Téléphone : l'écran reste allumé pendant une séance ---------- */
@@ -1280,7 +1496,52 @@ function go(v) {
   const cur = v === 'session' && $('#current');
   if (cur && cur !== $('.excard')) cur.scrollIntoView({block: 'center'}); else window.scrollTo(0, 0);
 }
+// render() ne doit jamais laisser un écran blanc : en cas d'erreur, retour à l'accueil, sinon écran de secours (données intactes)
 function render() {
+  try { renderCore(); }
+  catch (err) {
+    console.error(err);
+    if (view !== 'home') { view = 'home'; try { renderCore(); toast("Un écran a eu un problème : retour à l'accueil", 3500); return; } catch (e2) { err = e2; } }
+    renderCrash(err);
+  }
+}
+function renderCrash(err) {
+  const v = $('#view'); if (!v) return;
+  v.innerHTML = `<h1>Oups</h1><div class="card" role="alert"><p style="margin-top:0">Un écran n'a pas pu s'afficher. <b>Tes données ne sont pas effacées</b> : exporte-les d'abord, puis recharge l'appli.</p>
+    <p class="small muted">Détail technique : <code>${esc(String((err && err.message) || err))}</code></p>
+    <div class="row"><button class="btn primary" data-act="crashexport">⬇ Exporter mes données</button><button class="btn" data-act="crashreload">↻ Recharger</button>
+    <button class="btn ghost danger" data-act="crashreset">Repartir de zéro (une copie est gardée)</button></div></div>`;
+}
+// bandeau d'accueil quand des données illisibles ont été mises de côté
+function rescueBanner() {
+  let has = false; try { has = !!localStorage.getItem(SAFE.raw); } catch (e) {}
+  if (!has) return '';
+  return `<div class="card" role="alert" style="border:2px solid var(--ochre)"><div class="exname">⚠ Des données illisibles ont été mises de côté</div>
+    <p class="small muted">Au démarrage, tes données n'ont pas pu être lues. Une copie brute est gardée dans cet appareil : télécharge-la avant tout. Pour récupérer tes séances : Routines › Sauvegarde GitHub (« Récupérer depuis GitHub ») ou « Importer ». L'envoi vers GitHub est bloqué tant que tu n'as pas restauré, pour ne pas écraser ta sauvegarde en ligne.</p>
+    <div class="row"><button class="btn primary" data-act="rawdl">⬇ Télécharger la copie brute</button><button class="btn" data-act="loadok">Repartir à neuf</button>
+    <button class="btn ghost danger" data-act="rawdel">Supprimer la copie</button></div></div>`;
+}
+function ghUnblock() { LOAD_FAIL = false; if (ghConf().blocked) ghSet({blocked: false}); }
+function copiesCard() {
+  const rows = [['import', "avant le dernier import ou la dernière restauration"], ['merge', 'avant la dernière fusion avec GitHub']].map(([k, l]) => {
+    const c = readCopy(k); if (!c) return '';
+    return `<div class="row" style="margin-top:8px"><div style="flex:1;min-width:0" class="small">Copie de sécurité ${l}<br><span class="muted">${esc(fmtDate(c.at))} à ${esc(new Date(c.at).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}))} · ${esc(c.why || '')}</span></div>
+      <button class="btn" data-act="copyrestore" data-k="${k}">↩ Revenir à cette copie</button></div>`;
+  }).join('');
+  return rows ? `<div class="card rt"><div class="exname">Copies de sécurité</div>${rows}</div>` : '';
+}
+function copyRestore(slot) {
+  const c = readCopy(slot); if (!c) return toast('Copie introuvable');
+  let s; try { s = JSON.parse(c.raw); } catch (e) { return toast('Copie illisible', 3500); }
+  const chk = cleanBackup(s); if (chk.err) return toast('Copie inutilisable : ' + chk.err, 4000);
+  confirmBox(`Revenir à la copie du ${esc(fmtDate(c.at))} (${esc(c.why || '')}) ? Les données actuelles sont gardées à sa place, pour pouvoir revenir en arrière.`, () => {
+    const cur = JSON.stringify(S), n = normalize(chk.s); n.v = VERSION;
+    adoptState(n);
+    try { localStorage.setItem(SAFE[slot], JSON.stringify({at: new Date().toISOString(), why: 'avant retour à une copie', raw: cur})); } catch (e) {}
+    ghUnblock(); ghMarkPending(); render(); toast('Copie restaurée');
+  }, 'Revenir');
+}
+function renderCore() {
   $('#tip').hidden = true;
   foodAutoFill();
   if (view === 'session' && !S.active) view = 'home';
@@ -1293,7 +1554,7 @@ function render() {
   $('#navstartlbl').textContent = S.active ? 'Séance' : 'Démarrer'; ns.querySelector('.dot').hidden = !S.active;
   if (!document.getElementById('lxbase')) document.body.insertAdjacentHTML('beforeend',
     `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><g id="lxbase">${lxBase()}</g></defs></svg>`);
-  $('#view').innerHTML = ({home: vHome, session: vSession, program: vPlanTab, food: vFood, exos: vExos, savoir: vSavoir, stats: vStats, routines: vRoutines, history: vHistory})[view]();
+  $('#view').innerHTML = (view === 'home' ? rescueBanner() : '') + ({home: vHome, session: vSession, program: vPlanTab, food: vFood, exos: vExos, savoir: vSavoir, stats: vStats, routines: vRoutines, history: vHistory})[view]();
   $('#exnames').innerHTML = [...new Set([...S.routines.flatMap(r => r.exercises.map(e => e.name)), ...allSessions().flatMap(s => s.ex.map(e => e.name))])]
     .sort((a, b) => a.localeCompare(b, 'fr')).map(n => `<option value="${esc(n)}">`).join('');
   tick();
@@ -1308,7 +1569,7 @@ function vHome() {
   let h = `<p class="kicker">${esc(date)}</p><h1>Aujourd'hui</h1>` + homeWeek();
   const tday = isoDay(now);
   h += `<div class="row hsec"><h2>Nourriture</h2><div class="spacer"></div><button class="btn ghost" data-go="food">Tout voir ›</button></div>
-    ${foodCard(tday, true)}`;
+    ${foodCard(tday, true)}${mealChecks(tday)}`;
   if (foodDay(tday).length) h += `<h3 class="hsub">Ajoutés récemment</h3>${foodList(tday, 3)}`;
   else h += `<button class="btn addfood" data-act="fadd">＋ Ajouter ce que tu as mangé</button>`;
   h += journalHome();
@@ -1562,7 +1823,29 @@ function foodAutoFill() {
   let d = S.foodAuto, changed = false;
   for (let i = 0; d <= T && i < 400; i++, d = dayShift(d, 1))
     if (S.food[d] === undefined) { S.food[d] = MEALS.map(m => planEntry(m, d)); changed = true; }
+  // 2026-11-30 : « depuis le début je n'ai pas pris de petit déjeuner » → retiré du début (S.foodAuto) au 30/11, une seule fois.
+  if (!S.mig1130) {
+    for (let i = 0, d2 = S.foodAuto; d2 <= '2026-11-30' && i < 60; i++, d2 = dayShift(d2, 1))
+      if (S.food[d2]) S.food[d2] = S.food[d2].filter(e => !(e.src === 'plan' && e.n === 'Petit-déjeuner' && !e.edited));
+    S.mig1130 = true; changed = true;
+  }
   if (changed) save();
+}
+// Cocher / décocher un repas du plan pour un jour précis, d'une touche (demande du 2026-11-30)
+const MEAL_SHORT = ['Petit-déj', 'Déjeuner', 'Collation', 'Dîner', 'Avant de dormir'];
+function mealChecks(day) {
+  const L = foodDay(day);
+  return `<div class="mck" role="group" aria-label="Repas du plan">${MEALS.map((m, i) => {
+    const x = L.find(e => e.src === 'plan' && e.n === m.name);
+    return `<button type="button" class="mck-b ${x ? 'on' : ''}" data-act="mtoggle" data-day="${day}" data-i="${i}" aria-pressed="${!!x}">
+      <span class="mck-c" aria-hidden="true">${x ? '✓' : ''}</span><span class="mck-t"><b>${MEAL_SHORT[i]}</b><span class="small muted">${x ? Math.round(x.k) : m.k} kcal${x && x.edited ? ' · modifié' : ''}</span></span></button>`;
+  }).join('')}</div>`;
+}
+function mealToggle(day, i) {
+  const m = MEALS[i]; S.food = S.food || {};
+  const L = S.food[day] = foodDay(day).slice(), j = L.findIndex(e => e.src === 'plan' && e.n === m.name);
+  if (j >= 0) L.splice(j, 1); else L.push(planEntry(m, day));
+  save(); render(); toast((j >= 0 ? 'Retiré : ' : 'Ajouté : ') + m.name);
 }
 const foodSum = L => L.reduce((a, x) => ({k: a.k + (+x.k || 0), p: a.p + (+x.p || 0), c: a.c + (+x.c || 0), f: a.f + (+x.f || 0)}), {k: 0, p: 0, c: 0, f: 0});
 const f1 = x => (Math.round((+x || 0) * 10) / 10).toLocaleString('fr-FR');
@@ -1615,7 +1898,8 @@ function vFood() {
       <button class="btn ghost" data-act="fvweek" data-v="7" ${isoDay(nextMon) > T ? 'disabled' : ''} aria-label="Semaine suivante">›</button></div>
     ${foodCard(FV.day)}
     <h2>${FV.day === T ? 'Ajoutés aujourd\'hui' : 'Ce jour-là'}</h2>
-    ${FV.day >= (S.foodAuto || T) ? `<p class="small muted" style="margin:-4px 2px 10px">Les repas de ton plan sont notés d'office. Touche un repas pour le corriger ou le supprimer, et ＋ pour ajouter un extra.</p>` : ''}
+    <p class="small muted" style="margin:-4px 2px 8px">Repas du plan : touche pour cocher ce que tu as mangé ou décocher ce que tu as sauté. Pour changer une quantité, touche le repas dans la liste ; ＋ pour un extra.</p>
+    ${mealChecks(FV.day)}
     ${foodList(FV.day)}
     <p class="small muted fsrc">Valeurs : ANSES, table Ciqual 2025 (Licence Ouverte). Produits scannés : Open Food Facts (ODbL). Objectifs : ton plan (${tg.k.toLocaleString('fr-FR')} kcal, ${tg.p} g de protéines, ${tg.c} g de glucides, ${tg.f} g de lipides).</p>
     <button class="fab" data-act="fadd" aria-label="Ajouter un aliment">＋</button>`;
@@ -2366,7 +2650,7 @@ function tick() {
     } else $('#resttime').textContent = fmtClock(left + 999);
   }
 }
-setInterval(tick, 250);
+setInterval(() => { try { tick(); } catch (e) {} }, 250);
 
 /* ---------- Routines ---------- */
 // recherche commune aux onglets « Aujourd'hui » et « Routines »
@@ -2381,7 +2665,7 @@ function vRoutines() {
   return `<h1>Mes routines</h1><p class="muted small">${S.routines.length} routines. Le jour est facultatif : si tu en choisis un, la routine apparaît en premier dans « Aujourd'hui » ce jour-là. Clique sur « Modifier » pour changer les exercices, séries et poids. Tout est enregistré tout de suite.</p>
     <div class="row" style="margin-bottom:12px"><button class="btn primary" data-act="radd">+ Nouvelle routine</button></div>
     ${searchBox()}<div id="rlist">${routinesList()}</div>
-    <h2>Sauvegarde</h2>${ghCard()}<div class="card row">
+    <h2>Sauvegarde</h2>${ghCard()}${copiesCard()}<div class="card row">
       <button class="btn" data-act="export">⬇ Exporter mes données</button>
       <label class="btn">⬆ Importer<input type="file" id="importfile" accept=".json" hidden></label>
       <div class="spacer"></div><button class="btn ghost danger" data-act="reset">Remettre les routines par défaut</button></div>
@@ -4209,7 +4493,7 @@ function confirmBox(msg, onYes, yesLabel = 'Oui') {
   $('#yes').onclick = () => { closeModal(); onYes(); };
 }
 let toastT;
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+function toast(m, ms = 2200) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 
 /* ---------- Événements ---------- */
 document.addEventListener('click', ev => {
@@ -4284,6 +4568,7 @@ document.addEventListener('click', ev => {
       toast('Poids enregistré'); return render(); }
     case 'hwweek': HW += +d.v; return render();
     case 'mopen': MV = 0; return monthSheet();
+    case 'mtoggle': return mealToggle(d.day, +d.i);
     case 'mvmove': MV = Math.min(0, MV + +d.v); return monthSheet();
     case 'mvday': closeModal(); HV.mode = 'day'; HV.day = d.day; return go('history');
     case 'cdpick': return cardioPick();
@@ -4347,10 +4632,19 @@ document.addEventListener('click', ev => {
     case 'reset': return confirmBox('Remplacer toutes tes routines par les routines par défaut ? (l\'historique est conservé)', () => { S.routines = defaultRoutines(); save(); render(); }, 'Remplacer');
     case 'export': return exportData();
     case 'gosave': go('routines'); { const c = $('#ghcard'); if (c) c.scrollIntoView({block: 'center'}); } return;
+    case 'rawdl': { let raw = null; try { raw = localStorage.getItem(SAFE.raw); } catch (e) {} if (!raw) return toast('Aucune copie'); return downloadText('muscu-copie-brute-' + isoDay(new Date()) + '.json', raw); }
+    case 'rawdel': return confirmBox('Supprimer la copie brute des données illisibles ? Télécharge-la d\'abord si tu veux la garder.', () => { try { localStorage.removeItem(SAFE.raw); localStorage.removeItem(SAFE.raw + '.prec'); } catch (e) {} render(); }, 'Supprimer');
+    case 'loadok': return confirmBox('Repartir à neuf : l\'appli utilise des données vides et l\'envoi vers GitHub est de nouveau permis (il remplacera ta sauvegarde en ligne par ce que tu enregistreras). La copie brute reste disponible. Continuer ?', () => { ghUnblock(); render(); toast('C\'est reparti : copie brute conservée'); }, 'Repartir à neuf');
+    case 'copyrestore': return copyRestore(d.k);
+    case 'crashexport': { let txt; try { txt = JSON.stringify(S, null, 1); } catch (e) { try { txt = localStorage.getItem(KEY); } catch (e2) {} } if (!txt) return toast('Rien à exporter'); return downloadText('muscu-sauvegarde-' + isoDay(new Date()) + '.json', txt); }
+    case 'crashreload': return location.reload();
+    case 'crashreset': return confirmBox('Repartir de zéro ? Tes données actuelles sont gardées dans une copie de sécurité (Routines › Copies de sécurité).', () => {
+      keepCopy('import', 'avant remise à zéro');
+      S = {v: VERSION, routines: defaultRoutines(), history: [], active: null}; allCache = null; view = 'home'; save(); ghUnblock(); render(); }, 'Repartir de zéro');
     case 'ghsave': return ghSaveKey();
     case 'ghpush': return ghPush('Sauvegarde manuelle');
     case 'ghpull': return ghAskPull();
-    case 'ghforget': return confirmBox('Oublier la clé GitHub sur cet appareil ? Tes données restent ici et sur GitHub.', () => { try { localStorage.removeItem(GH_KEY); } catch (e) {} ghMsg = ''; $('#sync').hidden = true; render(); }, 'Oublier');
+    case 'ghforget': return confirmBox('Oublier la clé GitHub sur cet appareil ? Tes données restent ici et sur GitHub.', () => { try { localStorage.removeItem(GH_KEY); localStorage.removeItem(GH_BASE); } catch (e) {} ghMsg = ''; $('#sync').hidden = true; render(); }, 'Oublier');
     case 'hmode': HV.mode = d.v; return render();
     case 'dayopen': HV.mode = 'day'; HV.day = d.day; return go('history');
     case 'hist': if (ev.target.closest('[data-act="hdel"]')) return; openHist.has(d.id) ? openHist.delete(d.id) : openHist.add(d.id); return render();
@@ -4390,10 +4684,20 @@ document.addEventListener('change', ev => {
   if (ev.target.id === 'importfile') {
     const f = ev.target.files[0]; if (!f) return;
     f.text().then(txt => {
-      const s = JSON.parse(txt);
-      if (!s || !Array.isArray(s.routines) || !Array.isArray(s.history)) throw new Error();
-      confirmBox(`Importer ${s.routines.length} routines et ${s.history.length} séances ? Tes données actuelles seront remplacées.`, () => { S = normalize(s); S.v = VERSION; save(); render(); toast('Import terminé'); }, 'Importer');
-    }).catch(() => toast('Fichier invalide'));
+      let s; try { s = JSON.parse(txt); } catch (e) { throw new Error("Fichier illisible (ce n'est pas du JSON)"); }
+      if (isObj(s) && s.app === 'Muscu' && isObj(s.data)) s = s.data;   // fichier de sauvegarde GitHub
+      const chk = cleanBackup(s);
+      if (chk.err) throw new Error('Fichier invalide : ' + chk.err);
+      s = chk.s;
+      confirmBox(`Importer ${s.routines.length} routines et ${s.history.length} séances ? Tes données actuelles seront remplacées (une copie de sécurité est gardée).${chk.notes.length ? ' <span class="small muted">À noter : ' + esc(chk.notes.join(', ')) + '.</span>' : ''}`, () => {
+        if (!keepCopy('import', 'avant import de fichier')) return toast("Pas assez de place pour garder une copie de sécurité : exporte d'abord tes données", 4500);
+        try {
+          const n = normalize(s); n.v = VERSION;
+          localStorage.setItem(KEY, JSON.stringify(n));   // si le stockage est plein, on s'arrête avant de toucher à l'état en mémoire
+          S = n; allCache = null; save(); ghUnblock(); render(); toast('Import terminé');
+        } catch (e) { toast("Import impossible (stockage plein ?) : rien n'a été changé", 4500); }
+      }, 'Importer');
+    }).catch(err => toast((err && err.message) || 'Fichier invalide', 4500));
     ev.target.value = '';
   }
 });
@@ -4421,6 +4725,7 @@ async function exportData() {
   toast('Sauvegarde exportée');
 }
 render();
+if (LOAD_FAIL) { ghSet({blocked: true}); toast('⚠ Données illisibles : copie brute gardée, rien n\'est écrasé', 6000); }
 cloudInit();
 ghRetry();
 </script>
