@@ -3911,6 +3911,7 @@ const BOOKS = {
   a_refalo2023: {s: 'Refalo 2023', a: 'Refalo et al.', t: 'Influence of Resistance Training Proximity-to-Failure on Skeletal Muscle Hypertrophy: A Systematic Review with Meta-analysis (Sports Med)', y: 2023, g: 'art', r: 'S\'arrêter loin ou près de l\'échec : effet sur la prise de muscle (méta-analyse).'},
   a_plotkin2022: {s: 'Plotkin 2022', a: 'Plotkin et al.', t: 'Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations (PeerJ)', y: 2022, g: 'art', r: 'Progresser en ajoutant du poids ou des répétitions.'},
   a_aune2017: {s: 'Aune 2017', a: 'Aune et al.', t: 'Fruit and vegetable intake and the risk of cardiovascular disease, total cancer and all-cause mortality-a systematic review and dose-response meta-analysis of prospective studies (Int J Epidemiol)', y: 2017, g: 'art', r: 'Fruits et légumes : maladies cardiovasculaires, cancers, mortalité (dose-réponse).'},
+  pnns: {s: 'PNNS 4 (2019)', a: 'Santé publique France', t: 'Recommandations relatives à l\'alimentation, à l\'activité physique et à la sédentarité pour les adultes (PNNS 4)', y: 2019, g: 'san', r: 'Les repères officiels français : fruits et légumes, légumes secs, poisson, viande, charcuterie.'},
   a_wang2014: {s: 'Wang 2014', a: 'Wang et al.', t: 'Fruit and vegetable consumption and mortality from all causes, cardiovascular disease, and cancer: systematic review and dose-response meta-analysis of prospective cohort studies (BMJ)', y: 2014, g: 'art', r: 'Fruits et légumes et mortalité (méta-analyse, BMJ).'},
   a_burke2023: {s: 'Burke 2023', a: 'Burke et al.', t: 'The Effects of Creatine Supplementation Combined with Resistance Training on Regional Measures of Muscle Hypertrophy: A Systematic Review with Meta-Analysis (Nutrients)', y: 2023, g: 'art', r: 'Créatine + musculation : gain de volume muscle par muscle (méta-analyse).'},
   schoenfeld: {s: 'Schoenfeld', a: 'B. Schoenfeld', t: 'Science and Development of Muscle Hypertrophy (2e éd.)', y: 2021, g: 'ent', r: 'La synthèse des études sur l\'hypertrophie : volume, fréquence, charge, repos, amplitude, et le choix des exercices muscle par muscle.'},
@@ -4203,17 +4204,35 @@ const PRINCIPES = [
     d: 'Pendant les semaines de reprise, ta force va monter vite alors que ton corps changera peu : c\'est normal, pas une illusion.',
     m: 'Le système nerveux apprend à recruter plus d\'unités motrices, plus synchronisées. Le gain de force ne s\'accompagne donc pas forcément d\'une hypertrophie au début.',
     ok: [['wilmore', 'p. 279 (résumé du chapitre)'], ['schoenfeld', 'p. 15 et 37 : plus d\'unités motrices recrutées, qui déchargent plus vite et plus ensemble'], ['schoenfeld', 'p. 112 : au début, répéter les mêmes mouvements pour ancrer la technique ; varier les exercices devient utile plus tard. C\'est ce que fait ton programme, avec les mêmes exercices chez toi et à la salle.']], nu: [], ko: []},
+  {t: 'Mémoire musculaire : le muscle déjà construit revient vite', lvl: 2,
+    d: 'Tu reprends après une pause : tes anciennes charges reviendront bien plus vite qu\'elles ne sont venues la première fois. C\'est pour ça que la phase « Reprise » remonte vite vers tes charges de fin 2025.',
+    m: 'Quand une fibre grossit, elle gagne des noyaux (myonoyaux). Pendant l\'arrêt, ces noyaux restent longtemps, alors que la fibre rapetisse : à la reprise, elle a déjà la « machinerie » pour regrossir.',
+    ok: [['fleck', 'p. 103-104 : les myonoyaux gagnés restent pendant l\'arrêt (au moins 3 mois chez la souris) et expliqueraient la reprise rapide de la taille et de la force'], ['nsca', 'p. 334 : la force retombe rarement sous le niveau d\'avant l\'entraînement, et elle revient vite quand on reprend']],
+    nu: [['schoenfeld', 'p. 178 : en plus des myonoyaux, une « mémoire épigénétique » du muscle est proposée ; c\'est encore une hypothèse']],
+    ko: []},
+  {t: 'Semaines légères : utiles, mais pas magiques', lvl: 1,
+    d: 'Ton programme allège les semaines 9, 14 et 19 (moins de séries, charges un peu plus basses), sans arrêter. Si tu te sens en forme, ce n\'est pas une raison de les sauter ; si tu es épuisé avant, ce n\'est pas grave d\'en prendre une plus tôt.',
+    m: 'La fatigue s\'accumule sur des semaines dures et cache une partie de tes progrès ; en baissant le volume quelques jours, la fatigue part plus vite que la forme, et les progrès apparaissent.',
+    ok: [['nsca', 'p. 1189-1190 : modèle forme-fatigue ; c\'est en baissant le volume pendant une semaine de décharge que la performance accumulée se montre']],
+    nu: [['helms3', 'p. 116-121 : il y a très peu d\'études directes sur les décharges ; elles reposent surtout sur l\'avis des entraîneurs. Dans l\'essai de Coleman (2024), une semaine complètement arrêtée au milieu de 9 semaines n\'a rien changé au muscle gagné, mais a coûté un peu de force et donné plus de courbatures : tout le monde n\'a pas besoin de décharges prévues.']],
+    ko: []},
   {t: 'Protéines : 1,6 à 2,2 g par kg et par jour', lvl: 3,
     d: 'Avec {kg} kg : environ {pLo} à {pHi} g par jour. Ton objectif est calculé à 2 g/kg, soit {pT} g : dans la fourchette, et au-dessus des 1,8 g/kg au-delà desquels Helms voit rarement un gain. L\'appétit manque ? {p16} g (1,6 g/kg) suffisent, remets le reste en glucides.',
     m: 'Au-delà de cette fourchette, les études ne montrent plus de gain de muscle mesurable chez la plupart des gens.',
-    ok: [['aragon', 'p. 110'], ['lyon', '1,6 g/kg au minimum'], ['schoenfeld', 'p. 239 : au moins 1,6 g/kg, peut-être jusqu\'à 2,2'], ['helmsnut', 'p. 92-94 : 1,6 à 2,2 g/kg en prise de muscle ; au-delà de 1,8, les études montrent rarement un gain']],
+    ok: [['aragon', 'p. 110'], ['lyon', '1,6 g/kg au minimum'], ['schoenfeld', 'p. 239 : au moins 1,6 g/kg, peut-être jusqu\'à 2,2'], ['helmsnut', 'p. 92-94 : 1,6 à 2,2 g/kg en prise de muscle ; au-delà de 1,8, les études montrent rarement un gain'], ['a_morton2018', '49 essais : en moyenne, plus de gain de muscle au-delà de 1,62 g/kg. Mais l\'incertitude va de 1,0 à 2,2 g/kg : les auteurs jugent prudent de viser jusqu\'à 2,2 pour maximiser.'], ['a_jager2017', 'Position de l\'ISSN : 1,4 à 2,0 g/kg suffisent à la plupart des sportifs pour construire du muscle.']],
     nu: [['lyon', 'Elle recommande plutôt 1 g par livre de poids idéal (≈ 2,2 g/kg) et donne la priorité au premier repas.'], ['helmsnut', 'p. 93 : les protéines rassasient. À ceux qui ont du mal à manger assez pour grossir, Helms conseille de rester vers 1,6 g/kg (environ {p16} g pour toi) et de mettre le reste en glucides et en lipides. Si tu peines à finir tes calories, c\'est le premier réglage à faire.'], ['gleeson', 'ch. 8 : pour les sports de force, on recommande souvent 1,6 à 1,7 g/kg, atteignables avec une alimentation normale']], ko: []},
   {t: 'Le « seuil de leucine » à chaque repas', lvl: 1,
-    d: 'Mets au moins 25 à 40 g de protéines dans 3 à 5 repas. Ça ne coûte rien et c\'est bon que l\'hypothèse soit vraie ou non (voir « Décider dans l\'incertitude »).',
+    d: 'Mets au moins 25 à 40 g de protéines dans 3 à 5 repas. Ça ne coûte rien et c\'est bon que l\'hypothèse soit vraie ou non (voir « Décider dans l\'incertitude »). Repère chiffré : environ {pMeal} g par repas (0,4 g/kg), sur au moins 4 repas. Sans petit-déjeuner, il ne t\'en reste que 3 : remets ces protéines ailleurs (collation plus riche, ou skyr le soir).',
     m: 'L\'idée : une dose de leucine (≈ 2 à 3 g, soit 20 à 25 g de protéines) déclenche la synthèse des protéines musculaires via mTOR.',
-    ok: [['lyon', 'au cœur de sa méthode'], ['gleeson', 'ch. 8 : environ 3 g de leucine par repas, soit 20 à 25 g de protéine de qualité toutes les 3 à 4 h'], ['schoenfeld', 'p. 223 : seuil vers 2 g de leucine (environ 20 g de whey ou d\'œuf) ; au-delà, la leucine n\'ajoute plus rien'], ['lehninger', 'ch. 23 : le mécanisme. Le complexe mTORC1 vérifie que les acides aminés, l\'énergie et les signaux de croissance sont là avant de lancer la construction de protéines']],
-    nu: [],
-    ko: [['aragon', 'p. 111 : des études récentes remettent en cause cette hypothèse ; ce qui compte surtout, c\'est le total de la journée.']]},
+    ok: [['lyon', 'au cœur de sa méthode'], ['gleeson', 'ch. 8 : environ 3 g de leucine par repas, soit 20 à 25 g de protéine de qualité toutes les 3 à 4 h'], ['schoenfeld', 'p. 223 : seuil vers 2 g de leucine (environ 20 g de whey ou d\'œuf) ; au-delà, la leucine n\'ajoute plus rien'], ['lehninger', 'ch. 23 : le mécanisme. Le complexe mTORC1 vérifie que les acides aminés, l\'énergie et les signaux de croissance sont là avant de lancer la construction de protéines'], ['a_schoenfeld2018', '0,4 g/kg par repas sur au moins 4 repas pour atteindre 1,6 g/kg ; jusqu\'à 0,55 g/kg par repas pour 2,2 g/kg'], ['a_jager2017', '0,25 g/kg de protéine de qualité par repas, ou 20 à 40 g, avec 0,7 à 3 g de leucine'], ['a_kerksick2017', 'atteindre le total du jour d\'abord, idéalement en repas protéinés espacés d\'environ 3 h']],
+    nu: [['a_pinckaers2021', 'À quantité égale, les protéines végétales (soja, blé…) font en général moins réagir le muscle que les animales ; certaines, comme celle du riz, ont pourtant assez de leucine. Les grammes du riz comptent, mais compte large.'], ['a_aragon2013', 'La « fenêtre anabolique » n\'est pas si étroite : un repas protéiné avant et un après la séance (0,4 à 0,5 g/kg de masse maigre chacun), espacés de 3 à 4 h au plus, couvrent le besoin. Ta collation de 16 h 30 et ton dîner de 20 h le font.']],
+    ko: [['aragon', 'p. 111 : des études récentes remettent en cause cette hypothèse ; ce qui compte surtout, c\'est le total de la journée.'], ['a_trommelen2023', 'Après la séance, 100 g de protéines en un repas ont été utilisés plus longtemps que 25 g, sans plafond observé : un gros repas n\'est pas « gâché ».']]},
+  {t: 'Créatine : le complément le mieux prouvé', lvl: 3,
+    d: '3 à 5 g de créatine monohydrate chaque jour, même les jours sans séance. Pas besoin de phase de charge : à 3 g par jour, les réserves sont pleines en environ 4 semaines.',
+    m: 'La créatine remplit les réserves de phosphocréatine du muscle : un peu plus de reps sur les séries dures, donc un peu plus de travail sur des semaines. Le muscle stocke aussi un peu d\'eau avec elle au début.',
+    ok: [['a_kreider2017', 'Position de l\'ISSN : le complément le plus efficace pour la capacité d\'effort intense et la masse maigre ; sûr ; 3 à 5 g par jour entretiennent les réserves, ou 3 g par jour pendant 28 jours sans charge'], ['a_burke2023', 'Méta-analyse : créatine + musculation donnent un petit gain d\'épaisseur musculaire en plus, en haut comme en bas du corps (un peu plus chez les jeunes)']],
+    nu: [['a_antonio2021', 'L\'eau en plus se voit surtout les premiers jours ; rien ne montre de dégât rénal chez les personnes en bonne santé ; la crainte pour les cheveux vient d\'une seule étude sur des rugbymen (hausse de DHT), jamais reproduite.']],
+    ko: []},
   {t: 'Vitesse de prise : au moins 1 kg par mois (au-dessus des livres, assumé)', lvl: 2,
     d: 'Ton objectif : au moins 1 kg par mois, en construisant du muscle. Le plan vise {gW} kg par semaine (≈ {gM} kg par mois), avec un plancher de 0,25 et un plafond de 0,5 kg par semaine. Les livres sont plus prudents : 0,25 à 0,5 % du poids par semaine (Iraki, Israetel), soit {gLo} à {gHi} kg par mois à {kg} kg ; et Helms, pour un débutant, 1 à 1,5 % par mois. C\'est un choix assumé parce que tu pars très mince (IMC ≈ 18) et en reprise, là où le muscle revient le plus vite. Le garde-fou : le tour de taille (moins de 1 cm pour 2 kg pris) et les charges qui montent.',
     m: 'Plus vite, une part plus grande du surplus devient du gras. Mais plus on est peu entraîné, plus la part de muscle est bonne, et Israetel situe le meilleur « P-ratio » quand on démarre maigre (10 à 20 % de gras chez l\'homme). Slater 2019 : les manuels proposent jusqu\'à ~950 kcal/j de surplus pour ceux qui peinent à prendre du muscle. Israetel recommande des phases de prise de 6 à 16 semaines.',
@@ -4230,9 +4249,9 @@ const PRINCIPES = [
     m: 'Pontzer montre que la dépense totale est « contrainte » : bouger plus n\'augmente pas la dépense autant que les formules le supposent, parce que le corps économise ailleurs.',
     ok: [['pontzer', 'dépense contrainte'], ['helmsnut', 'p. 50-53 : 2 semaines de pesées donnent la maintenance réelle ; la formule (22 × kg × facteur d\'activité de 1,3 à 2,2) n\'est qu\'un point de départ']], nu: [], ko: []},
   {t: 'Qualité des aliments', lvl: 2,
-    d: '80 à 90 % d\'aliments entiers ou peu transformés, et 10 à 20 % de plaisir. Pour grossir, profite des aliments riches et bons qui restent peu transformés : huile d\'olive, noix, fromage, riz, smoothies.',
+    d: '80 à 90 % d\'aliments entiers ou peu transformés, et 10 à 20 % de plaisir. Pour grossir, profite des aliments riches et bons qui restent peu transformés : huile d\'olive, noix, fromage, riz, smoothies. Ton plan donne environ 670 g de fruits et légumes par jour et du saumon 2 soirs par semaine. Ce qui manque : des légumes secs (lentilles, pois chiches, haricots) au moins 2 fois par semaine, par exemple le chili, ou des lentilles à la place des pâtes.',
     m: 'Guyenet explique que la « récompense alimentaire » (goût, densité, variété) pousse à manger plus. D\'habitude c\'est un piège ; pour toi, c\'est un outil.',
-    ok: [['aragon', 'p. 354 : 80–90 % d\'aliments entiers'], ['pollan', '« Eat food. Not too much. Mostly plants. »'], ['spector', 'aliments ultra-transformés'], ['guyenet', 'récompense alimentaire']],
+    ok: [['aragon', 'p. 354 : 80–90 % d\'aliments entiers'], ['pollan', '« Eat food. Not too much. Mostly plants. »'], ['spector', 'aliments ultra-transformés'], ['guyenet', 'récompense alimentaire'], ['a_aune2017', 'risque cardiovasculaire et mortalité plus bas jusqu\'à environ 800 g de fruits et légumes par jour'], ['a_wang2014', 'la mortalité baisse jusqu\'à environ 5 portions de fruits et légumes par jour, puis plafonne'], ['pnns', 'p. 32, 36 et 50 : au moins 5 fruits et légumes par jour ; légumes secs au moins 2 fois par semaine ; poisson 2 fois par semaine dont un gras ; viande hors volaille 500 g par semaine au plus ; charcuterie 150 g au plus']],
     nu: [['aragon', 'La poudre de protéines est un aliment fabriqué mais nutritif : c\'est l\'exception qu\'il accepte (p. 354).']],
     ko: [['spector', 'Spector et Pollan mettent la qualité avant le compte des calories ; Aragon et Norton font l\'inverse. Ils se rejoignent sur la pratique : surtout des vrais aliments.']]},
   {t: 'Sommeil : la récupération numéro 1', lvl: 3,
@@ -4249,10 +4268,10 @@ const PRINCIPES = [
     m: 'Les glucocorticoïdes du stress mobilisent l\'énergie pour l\'urgence, au détriment de la construction et de la réparation.',
     ok: [['sapolsky', 'glucocorticoïdes']], nu: [], ko: []},
   {t: 'Force, cardio et longévité', lvl: 2,
-    d: 'Le muscle ne suffit pas : ton plan garde du cardio. « Tanker la vie », c\'est être fort ET endurant.',
+    d: 'Le muscle ne suffit pas : ton plan garde du cardio. « Tanker la vie », c\'est être fort ET endurant. Pour qu\'il gêne le moins possible la prise de muscle : un autre jour que la muscu (sinon après, pas avant), 20 à 30 min, plutôt vélo ou marche en côte que course.',
     m: 'Attia : une VO2max sous la moyenne de son âge (25e à 50e centile) va avec deux fois plus de risque de mourir, toutes causes confondues, que le quart le plus en forme ; il juge ce risque relatif plus élevé que celui du tabac. Une poigne faible va aussi avec plus de démence. Lyon fait du muscle un organe de santé.',
     ok: [['attia', 'chapitres VO2max et force'], ['lyon', 'le muscle comme organe']],
-    nu: [['lieberman', 'Nos ancêtres chasseurs-cueilleurs étaient minces et assez forts, pas massifs : être énorme n\'a rien de « naturel » ni de nécessaire. Être fort et actif, oui.']],
+    nu: [['lieberman', 'Nos ancêtres chasseurs-cueilleurs étaient minces et assez forts, pas massifs : être énorme n\'a rien de « naturel » ni de nécessaire. Être fort et actif, oui.'], ['helms3', 'p. 36 : le cardio fait moins d\'interférence après la muscu qu\'avant, encore moins à 3 h d\'écart, et le moins un autre jour ; préférer vélo, rameur, natation ; 20 à 30 min'], ['schoenfeld', 'p. 164 et 174 : le cardio ajouté peut freiner la prise de muscle, surtout en gros volume ; chez des débutants, le vélo fait même un peu grossir les jambes, plus que la marche ou la course']],
     ko: []},
 ];
 
@@ -4425,7 +4444,7 @@ function lxOpen(name) {
 function fillN(s) {
   const n = needs(), f0 = x => Math.round(x).toLocaleString('fr-FR');
   const v = {kg: kgf(n.kg), pLo: n.pLo, pHi: n.pHi, pT: n.p, k: f0(n.k), maint: f0(n.maint), gW: kgf(n.pr.gain, 2), gM: kgf(n.perMonth),
-    gLo: kgf(n.kg * .0025 * 30.44 / 7 * 1, 1), gHi: kgf(n.kg * .005 * 30.44 / 7, 1), hLo: kgf(n.kg * .01, 2), hHi: kgf(n.kg * .015, 2), p16: Math.round(1.6 * n.kg), surplus: f0(n.surplus + n.adj)};
+    gLo: kgf(n.kg * .0025 * 30.44 / 7 * 1, 1), gHi: kgf(n.kg * .005 * 30.44 / 7, 1), hLo: kgf(n.kg * .01, 2), hHi: kgf(n.kg * .015, 2), p16: Math.round(1.6 * n.kg), pMeal: Math.round(.4 * n.kg), surplus: f0(n.surplus + n.adj)};
   return String(s).replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m);
 }
 function vSavoir() {
@@ -4487,7 +4506,7 @@ const MEALS = [
   {t: '20:00', name: 'Dîner', k: 723, p: 32, c: 108, f: 15, items: ['140 g de pâtes (poids cru)', '50 g de bœuf haché 5 % (cru) — ou 75 g de saumon 2 soirs/semaine', '200 g de légumes', '1 c. à soupe d\'huile d\'olive (10 g)'],
     how: 'Les soirs de saumon, ne mets pas d\'huile : il est déjà gras.'},
   {t: '22:30', name: 'Avant de dormir', k: 119, p: 9, c: 12, f: 4, items: ['250 ml de lait (ou 250 g de fromage blanc 0 %, ≈ 18 g de protéines)'],
-    how: 'Surtout des calories en plus : 9 g de protéines, c\'est peu. L\'effet « protéines avant le sommeil » (Trommelen 2016) vient d\'environ 30 g de caséine : si tu veux en profiter, prends 200 g de skyr ou 250 g de fromage blanc à la place du lait.'},
+    how: 'Surtout des calories en plus : 9 g de protéines, c\'est peu. L\'effet « protéines avant le sommeil » demande au moins 40 g : Trommelen (2016) a mesuré l\'effet avec 40 g de caséine, et 30 g n\'ont pas suffi dans leurs premiers essais. Il faudrait environ 330 g de skyr : c\'est un bonus, pas une obligation, et ça coupe l\'appétit.'},
 ];
 const RECIPES = [
   ['Midi ou soir', 'Poulet curry-coco + riz', '65 g de poulet, oignon, curry, 50 ml de lait de coco léger (à la place de l\'huile), légumes, 140 g de riz.'],
@@ -4640,7 +4659,7 @@ function vPlan() {
     <table class="ptable"><tbody>${months}</tbody></table></details>
 
   <details class="card"><summary>💊 Compléments et santé</summary><ul class="small" style="margin:10px 0 0;padding-left:18px">
-    <li><b>Créatine monohydrate</b> 3 à 5 g/jour : le complément le mieux prouvé. +1 à 2 kg d'eau dans le muscle au début, c'est normal.</li>
+    <li><b>Créatine monohydrate</b> 3 à 5 g/jour : le complément le mieux prouvé (Kreider 2017). Un peu d'eau en plus les premiers jours, c'est normal (Antonio 2021). Voir le principe « Créatine ».</li>
     <li><b>Whey</b> : tu en prends. 1 dose de 30 g par jour dans la collation, à la place du skyr. Pas besoin de plus : tes repas apportent déjà le reste des protéines.</li>
     <li><b>Vitamine D</b> de novembre à mars : demande un dosage à ton médecin.</li>
     <li><b>Inutile ou dangereux</b> : boosters de testostérone, brûleurs de graisse, gainers sucrés. <b>Stéroïdes et SARMs : non.</b></li>
