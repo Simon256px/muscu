@@ -2125,7 +2125,7 @@ function routineCard(r) {
 function setsSummary(e) {
   const a = e.sets[0];
   if (e.sets.every(x => x.w === a.w && x.r === a.r && x.s === a.s))
-    return e.sets.length + ' × ' + (a.s ? fmtSec(a.s) : a.r + ' reps') + (a.w ? ' · ' + fmtKg(a.w) + ' kg' : '');
+    return e.sets.length + ' × ' + (a.s ? fmtSec(a.s) : a.r + ' reps') + (sideOf(e.name) ? ' par ' + sideOf(e.name) : '') + (a.w ? ' · ' + fmtKg(a.w) + ' kg' : '');
   // séries identiques qui se suivent regroupées : « 7 × 24 kg × 12 · 24 kg × 10 · … »
   const runs = [];
   for (const x of e.sets) {
@@ -2704,7 +2704,7 @@ function exCard(e, ei, a) {
     </div>
   ${thinkList(e.name)}
   ${ficheDetails(e.name)}
-  <table class="sets"><thead><tr><th>Série</th><th class="prev">Précédent</th><th>${TWO_DB.has(e.name) ? 'kg total' : 'kg'}</th><th>${t ? 'Secondes' : 'Reps'}</th><th></th></tr></thead><tbody>
+  <table class="sets"><thead><tr><th>Série</th><th class="prev">Précédent</th><th>${TWO_DB.has(e.name) ? 'kg total' : 'kg'}</th><th>${t ? 'Secondes' : 'Reps'}${sideOf(e.name) ? ' / ' + sideOf(e.name) : ''}</th><th></th></tr></thead><tbody>
   ${e.sets.map((x, si) => `<tr class="${x.done ? 'done' : ''}">
     <td class="setno" data-prev="${last && last.sets[si] ? esc(fmtSet(last.sets[si])) : ''}">${si + 1}</td>
     <td class="prev">${last && last.sets[si] ? esc(fmtSet(last.sets[si])) : '—'}</td>
@@ -2939,14 +2939,15 @@ const PROG_DAYS = [
     // aucun banc, ni chez toi ni à la salle (2026-11-28) : développé au sol, pompes pieds surélevés à la place de l'incliné
     ['Floor press (haltère)', 40, 10, 0, true, null, 'repère : développé couché sur banc avant la pause, 40 kg × 10'],
     ['Rowing penché avec haltères', 32, 10, 0, true],
-    ['Développé militaire (haltère)', 24, 12, 0, false],
+    // références recalées le 2026-12-08 sur les séances du 17/11 au 01/12 : le programme demandait 20 kg × 12, tu faisais 16 kg × 7
+    ['Développé militaire (haltère)', 16, 10, 0, false, null, 'repère recalé sur tes séances : 16 kg × 7 et 12 kg × 10 (fin 2025 : 24 kg × 12)'],
     ['Traction pronation', 0, 8, 0, false, ['Rowing un bras (haltère)', 22, 12]],
     // deltoïdes latéraux et arrière : ~10 séries/semaine (Israetel : MEV élevés pour ces petits muscles) ; Y-raise en superset
     // avec l'élévation latérale pour ne pas allonger la séance (Helms, 3e éd. p. 190 : supersets de muscles différents)
-    ['Élévation latérale (haltère)', 12, 20, 0, false, null, null, {plus: 1, ss: true}],
+    ['Élévation latérale (haltère)', 8, 15, 0, false, null, 'repère recalé : 8 kg × 12 sur 3 séries. Ajoute des reps jusqu\'à 25 avant de passer à 2 × 6 kg', {plus: 1, ss: true}],
     ['Oiseau / Y-raise (haltère)', 8, 12, 0, false, null, 'en superset avec l\'élévation latérale : enchaîne les deux, puis repos', {plus: 1}],
     // curl : 8 à 12 reps ; option « prise marteau » (Mon programme) pour ménager le poignet
-    ['Curl biceps (haltère)', 24, 8, 0, false, null, null, {hammer: ['Curl marteau (haltère)', 24, 8]}],
+    ['Curl biceps (haltère)', 16, 10, 0, false, null, 'repère recalé : 16 kg × 12 puis 6 et 5 (fin 2025 : 24 kg × 8)', {hammer: ['Curl marteau (haltère)', 16, 10]}],
     // poignet fragile : 2 × 15 très léger, 2 fois par semaine (Delavier p. 15 et 17)
     ['Extension poignets (haltère)', 3, 15, 0, false, null, 'nouveau : charge de départ très légère (2 kg ou même une bouteille d\'eau)', {n: 2}]]},
   {dow: 2, name: 'Bas du corps A', ex: [
@@ -2962,7 +2963,7 @@ const PROG_DAYS = [
     ['Pompes pieds surélevés (haltères)', 10, 10, 0, true, null, 'repère estimé : 10 kg de lest × 10 (avant la pause : pompes lestées, 15 kg × 10)'],
     ['Floor press (haltère)', 32, 12, 0, false, null, 'repère estimé : 32 kg × 12 (avant la pause : développé couché sur banc, 40 kg × 10)'],
     ['Oiseau / Y-raise (haltère)', 8, 12, 0, false, null, null, {plus: 1}],
-    ['Extension triceps (haltère)', 14, 12, 0, false],
+    ['Extension triceps (haltère)', 12, 8, 0, false, null, 'repère recalé : 12 kg × 9 puis 5 (fin 2025 : 14 kg × 12)'],
     ['Curl marteau (haltère)', 20, 12, 0, false],
     // 2e passage hebdomadaire de l'épaule (côté) : plus léger que le A (Schoenfeld : 2 fois par semaine)
     ['Élévation latérale (haltère)', 8, 15, 0, false, null, 'repère : plus léger qu\'en Haut du corps A, 8 kg au total × 15', {plus: 2}],
@@ -3065,6 +3066,13 @@ const ISOLATION = new Set(['Élévation latérale (haltère)', 'Curl biceps (hal
 // fourchettes de reps : isolations 12 à 20 (Schoenfeld 2021 : toutes les zones de reps font grossir), curls 8 à 12, poignet 15
 const REP_RANGE = {'Curl biceps (haltère)': [8, 12], 'Curl marteau (haltère)': [8, 12], 'Extension poignets (haltère)': [15, 15]};
 const repRange = name => REP_RANGE[name] || (ISOLATION.has(name) ? [12, 20] : null);
+// Exercices à un côté (2026-12-08 : « pourquoi 3 séries sur un bras ? ») : les séries se comptent PAR CÔTÉ. Chaque côté reçoit
+// ses séries, comme dans les études où chaque jambe a son programme (Mitchell, cité par Schoenfeld p. 91) ; une série à un côté
+// prend plus de temps, d'où un repos un peu plus long (NSCA p. 1257). Une ligne de série = les deux côtés.
+const SIDE = {'Rowing un bras (haltère)': 'bras', 'Squat bulgare (haltère)': 'jambe', 'Fente arrière (haltère)': 'jambe',
+  'Soulevé de terre roumain une jambe (haltère)': 'jambe', 'Hip thrust une jambe (haltère)': 'jambe', 'Mollets une jambe': 'jambe',
+  'Gainage latéral': 'côté', 'Dumbbell Suitcase': 'côté'};
+const sideOf = name => SIDE[name] || '';
 const restFor = (name, main, sec, force) => sec ? 60 : ISOLATION.has(name) ? 90 : main && force ? 180 : 150;
 function progSession(w, d) {
   const W = PROG_WEEKS[w], D = PROG_DAYS[d], P = progState(), bar = P.bar, adj = P.adj || {}, light = (P.light || {})[w];
@@ -3095,10 +3103,13 @@ function progSession(w, d) {
       set = {w: used, r: rr, s: 0};
       // double progression (Helms) / règle 2-pour-2 (NSCA p. 1241) : 2 reps de plus que prévu sur toutes les séries la dernière fois
       const lp = lastPerf(name);
-      if (lp && lp.w >= used && lp.minR >= rr + 2) capNote += used < capKg(used + kgStep(name) * 2, name) ? ` · la dernière fois : ${lp.minR} reps partout à ${fmtKg(lp.w)} kg (2 de plus que prévu) ; si ça se répète aujourd'hui, monte d'un cran la fois suivante (règle 2-pour-2, NSCA)` : ` · la dernière fois : ${lp.minR} reps partout → au plafond d'haltère, ralentis la descente (4 s) ou ajoute 1 série`;
+      const bigStep = kgStep(name) / used >= .3; // ex. élévation latérale : 2 × 4 kg → 2 × 6 kg = +50 %
+      if (lp && lp.w >= used && lp.minR >= rr + 2 && bigStep && lp.minR < 25) capNote += ` · la dernière fois : ${lp.minR} reps partout à ${fmtKg(lp.w)} kg. Le cran suivant (+${fmtKg(kgStep(name))} kg, soit +${Math.round(kgStep(name) / used * 100)} %) est trop gros d'un coup : garde la charge et ajoute des reps jusqu'à 25, puis monte d'un cran en repartant vers 10 à 12 reps (Schoenfeld 2021 : jusqu'à 30 reps, tout fait grossir si tu finis près de l'échec)`;
+      else if (lp && lp.w >= used && lp.minR >= rr + 2) capNote += used < capKg(used + kgStep(name) * 2, name) ? ` · la dernière fois : ${lp.minR} reps partout à ${fmtKg(lp.w)} kg (2 de plus que prévu) ; si ça se répète aujourd'hui, monte d'un cran la fois suivante (règle 2-pour-2, NSCA)` : ` · la dernière fois : ${lp.minR} reps partout → au plafond d'haltère, ralentis la descente (4 s) ou ajoute 1 série`;
     } else set = {w: 0, r: Math.max(rg ? Math.min(rg[0], 8) : 3, Math.min(rg ? rg[1] : 99, Math.round(reps * pct))), s: 0}; // poids du corps : les reps suivent le %
     return {name, type: sec ? 'time' : 'reps', rest: opt.ss ? 20 : restFor(name, main, sec, PHASES[W.phase].force),
-      note: (perDb(name, set.w) ? 'soit ' + perDb(name, set.w) + ' · ' : '') + (ref && !swapped && !(opt.hammer && P.hammer) ? ref : 'avant la pause : ' + fmtSet({w: kg, r: sec ? 0 : reps, s: sec})) + (adj[name] ? ` · ajusté ${adj[name] > 0 ? '+' : ''}${adj[name]} kg` : '') + capNote + (light ? ' · semaine allégée' : ''), sets: Array.from({length: n}, () => ({...set}))};
+      note: (sideOf(name) ? `${n} séries par ${sideOf(name)} : un côté puis l'autre sans pause, puis le repos ; une ligne = les deux côtés · ` : '')
+        + (perDb(name, set.w) ? 'soit ' + perDb(name, set.w) + ' · ' : '') + (ref && !swapped && !(opt.hammer && P.hammer) ? ref : 'avant la pause : ' + fmtSet({w: kg, r: sec ? 0 : reps, s: sec})) + (adj[name] ? ` · ajusté ${adj[name] > 0 ? '+' : ''}${adj[name]} kg` : '') + capNote + (light ? ' · semaine allégée' : ''), sets: Array.from({length: n}, () => ({...set}))};
   });
   return {name: `Programme S${w + 1} – ${DAYS[progDow(w, d)]} : ${D.name}`, exercises: [warm(), ...ex]};
 }
