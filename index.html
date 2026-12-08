@@ -2117,8 +2117,15 @@ function foodStatsHtml() {
 
 const chip = t => `<span class="chipinfo">${esc(t)}</span>`;
 // durée estimée : temps d'effort (40 s par série ou la durée prévue) + repos
+// durée calée sur les 13 premières séances (17/11 → 08/12) : travail (×2 sur un exercice à un côté), repos prévus, ~2 min de mise
+// en place par exercice (disques des haltères modulables), 1 min pour le 2e exercice d'un superset. En suivant le minuteur de repos
+// (les vraies séances prenaient 1,5 fois le repos prévu).
 function estimate(r) {
-  const s = r.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + (x.s || 40) + (e.rest || 0), 0), 0);
+  let s = 0;
+  r.exercises.forEach((e, i) => {
+    if (i) s += r.exercises[i - 1].rest === 20 ? 60 : 120;
+    for (const x of e.sets) s += (x.s || 40) * (sideOf(e.name) ? 2 : 1) + (e.rest || 0);
+  });
   return Math.max(5, Math.round(s / 300) * 5);
 }
 function exPreview(exs) {
@@ -2952,47 +2959,46 @@ const PROG_ID = 'tank-4j-2026-11';
 const PROG_DAYS = [
   {dow: 1, name: 'Haut du corps A', ex: [
     // aucun banc, ni chez toi ni à la salle (2026-11-28) : développé au sol, pompes pieds surélevés à la place de l'incliné
-    ['Floor press (haltère)', 40, 10, 0, true, null, 'repère : développé couché sur banc avant la pause, 40 kg × 10'],
-    ['Rowing penché avec haltères', 32, 10, 0, true],
+    ['Floor press (haltère)', 40, 10, 0, true, null, 'repère : développé couché sur banc avant la pause, 40 kg × 10', {cap: 3}],
+    ['Rowing penché avec haltères', 32, 10, 0, true, null, null, {cap: 3}],
     // références recalées le 2026-12-08 sur les 13 séances du 17/11 au 08/12 (sauvegarde exportée par l'utilisateur)
     ['Développé militaire (haltère)', 20, 10, 0, false, null, 'repère recalé sur tes séances : 20 kg × 11, 8, 8 le 08/12 (fin 2025 : 24 kg × 12)'],
     ['Traction pronation', 0, 8, 0, false, ['Rowing un bras (haltère)', 22, 12]],
     // deltoïdes latéraux et arrière : ~10 séries/semaine (Israetel : MEV élevés pour ces petits muscles) ; Y-raise en superset
     // avec l'élévation latérale pour ne pas allonger la séance (Helms, 3e éd. p. 190 : supersets de muscles différents)
-    ['Élévation latérale (haltère)', 8, 20, 0, false, null, 'repère recalé : 8 kg × 20 sur 4 séries le 08/12. Ajoute des reps jusqu\'à 25 avant de passer à 2 × 6 kg', {plus: 1, ss: true}],
-    ['Oiseau / Y-raise (haltère)', 8, 12, 0, false, null, 'en superset avec l\'élévation latérale : enchaîne les deux, puis repos', {plus: 1}],
+    ['Élévation latérale (haltère)', 8, 20, 0, false, null, 'repère recalé : 8 kg × 20 sur 4 séries le 08/12. Ajoute des reps jusqu\'à 25 avant de passer à 2 × 6 kg', {ss: true}],
+    ['Oiseau / Y-raise (haltère)', 8, 12, 0, false],
     // curl : 8 à 12 reps ; option « prise marteau » (Mon programme) pour ménager le poignet
-    ['Curl biceps (haltère)', 20, 8, 0, false, null, 'repère recalé : 20 kg × 8, 5, 5 le 08/12 (fin 2025 : 24 kg × 8)', {hammer: ['Curl marteau (haltère)', 16, 10]}],
-    // poignet fragile : 2 × 15 très léger, 2 fois par semaine (Delavier p. 15 et 17)
-    ['Extension poignets (haltère)', 3, 15, 0, false, null, 'nouveau : charge de départ très légère (2 kg ou même une bouteille d\'eau)', {n: 2}]]},
+    ['Curl biceps (haltère)', 20, 8, 0, false, null, 'repère recalé : 20 kg × 8, 5, 5 le 08/12 (fin 2025 : 24 kg × 8)', {hammer: ['Curl marteau (haltère)', 16, 10]}]]},
   {dow: 2, name: 'Bas du corps A', ex: [
     ['Squat bulgare (haltère)', 32, 10, 0, true],
     ['Soulevé de terre roumain (haltère)', 40, 12, 0, true],
-    ['Goblet squat (kettlebell)', 27, 12, 0, false],
-    ['Leg curl glissé', 0, 12, 0, false],
+    ['Goblet squat (kettlebell)', 27, 12, 0, false, null, null, {ss: true}],
+    ['Leg curl glissé', 0, 12, 0, false, null, null, {rest: 120}],
     // mollets : 2 séries de plus (5 par séance, 10 par semaine) ; Israetel : les mollets supportent un volume élevé
-    ['Mollets une jambe', 0, 15, 0, false, null, null, {plus: 2}],
+    ['Mollets une jambe', 0, 15, 0, false, null, null, {plus: 1, ss: true}],
     ['Marche du fermier (haltère)', 0, 0, 40, false]]},
   {dow: 4, name: 'Haut du corps B', ex: [
-    ['Traction pronation', 0, 8, 0, true, ['Rowing un bras (haltère)', 22, 12]],
-    ['Pompes pieds surélevés (haltères)', 4, 10, 0, true, null, 'repère recalé : 5 kg de lest × 12, 9, 5 le 04/12 (avant la pause : pompes lestées, 15 kg × 10)'],
+    ['Traction pronation', 0, 8, 0, true, ['Rowing un bras (haltère)', 22, 12], null, {cap: 3}],
+    ['Pompes pieds surélevés (haltères)', 4, 10, 0, true, null, 'repère recalé : 5 kg de lest × 12, 9, 5 le 04/12 (avant la pause : pompes lestées, 15 kg × 10)', {cap: 3}],
     ['Floor press (haltère)', 32, 12, 0, false, null, 'repère estimé : 32 kg × 12 (avant la pause : développé couché sur banc, 40 kg × 10)'],
-    ['Oiseau / Y-raise (haltère)', 8, 12, 0, false, null, null, {plus: 1}],
+    ['Oiseau / Y-raise (haltère)', 8, 12, 0, false, null, null, {ss: true}],
+    // 2e passage hebdomadaire de l'épaule (côté) : plus léger que le A (Schoenfeld : 2 fois par semaine) ; même charge que l'oiseau
+    ['Élévation latérale (haltère)', 8, 15, 0, false, null, 'repère : plus léger qu\'en Haut du corps A, 8 kg au total × 15'],
     ['Extension triceps (haltère)', 12, 16, 0, false, null, 'repère recalé : 10 kg × 20, 20, 15 le 04/12 (fin 2025 : 14 kg × 12)'],
     ['Curl marteau (haltère)', 16, 10, 0, false, null, 'repère recalé : 16 kg × 12, 9, 4 le 04/12 (fin 2025 : 20 kg × 12)'],
-    // 2e passage hebdomadaire de l'épaule (côté) : plus léger que le A (Schoenfeld : 2 fois par semaine)
-    ['Élévation latérale (haltère)', 8, 15, 0, false, null, 'repère : plus léger qu\'en Haut du corps A, 8 kg au total × 15', {plus: 2}],
-    ['Extension poignets (haltère)', 3, 15, 0, false, null, 'nouveau : charge de départ très légère (2 kg ou même une bouteille d\'eau)', {n: 2}]]},
+    // poignet fragile (Delavier p. 15 et 17) : une fois par semaine, 3 séries, pour raccourcir le Haut A (2026-12-08)
+    ['Extension poignets (haltère)', 3, 15, 0, false, null, 'charge très légère (haltère vide, 2 kg)', {n: 3}]]},
   {dow: 5, name: 'Bas du corps B', ex: [
     // hip thrust à deux jambes : jusqu'à ~36 kg prévus sur UN haltère, or les haltères font ≤ 20 kg → une jambe (2026-11-27)
     ['Hip thrust une jambe (haltère)', 12, 12, 0, true, null, 'repère estimé : 12 kg × 12 par jambe (avant la pause : hip thrust à deux jambes, 30 kg × 15)'],
     ['Fente arrière (haltère)', 32, 12, 0, true],
     // 3 séries de cuisses de plus (le goblet remplace le soulevé une jambe : −3 séries d'ischios et de fessiers)
-    ['Goblet squat (kettlebell)', 24, 12, 0, false, null, 'repère estimé : 24 kg × 12 (goblet du Bas du corps A : 27 kg × 12)'],
-    ['Leg curl glissé', 0, 12, 0, false],
-    ['Mollets une jambe', 0, 15, 0, false, null, null, {plus: 2}],
-    ['Gainage latéral', 0, 0, 40, false],
-    ['Dumbbell Suitcase', 0, 0, 30, false]]},
+    ['Goblet squat (kettlebell)', 24, 12, 0, false, null, 'repère estimé : 24 kg × 12 (goblet du Bas du corps A : 27 kg × 12)', {ss: true}],
+    ['Leg curl glissé', 0, 12, 0, false, null, null, {rest: 120}],
+    ['Mollets une jambe', 0, 15, 0, false, null, null, {plus: 1, ss: true}],
+    // suitcase retiré (2026-12-08) : même rôle que le gainage latéral et la marche du fermier du Bas A
+    ['Gainage latéral', 0, 0, 40, false]]},
 ];
 // pct = % de la charge de référence (accPct : plafond pour les exercices secondaires) ; main / acc = [séries, reps]
 // Volume (2026-12-02, Helms Pyramid v2 p. 47 et 62 : 10 à 20 séries par muscle et par semaine ; 3e éd. p. 47 : minimum 4) :
@@ -3088,7 +3094,9 @@ const SIDE = {'Rowing un bras (haltère)': 'bras', 'Squat bulgare (haltère)': '
   'Soulevé de terre roumain une jambe (haltère)': 'jambe', 'Hip thrust une jambe (haltère)': 'jambe', 'Mollets une jambe': 'jambe',
   'Gainage latéral': 'côté', 'Dumbbell Suitcase': 'côté'};
 const sideOf = name => SIDE[name] || '';
-const restFor = (name, main, sec, force) => sec ? 60 : ISOLATION.has(name) ? 90 : main && force ? 180 : 150;
+// 2026-12-08 : exercices secondaires polyarticulaires à 2 min. Helms (3e éd. p. 206-207) : au-delà d'environ 90 s, la différence
+// de prise de muscle devient négligeable (méta-analyse de Singer 2024) ; les gros exercices du jour gardent 2,5 à 3 min.
+const restFor = (name, main, sec, force) => sec ? 60 : ISOLATION.has(name) ? 90 : main ? (force ? 180 : 150) : 120;
 function progSession(w, d) {
   const W = PROG_WEEKS[w], D = PROG_DAYS[d], P = progState(), bar = P.bar, adj = P.adj || {}, light = (P.light || {})[w];
   const ex = D.ex.map(([name0, kg0, reps0, sec, main, alt, ref, opt]) => {
@@ -3100,6 +3108,7 @@ function progSession(w, d) {
     let [n, r] = main ? W.main : W.acc;
     if (opt.n) n = opt.n;
     if (opt.plus) n += opt.plus;
+    if (opt.cap) n = Math.min(n, opt.cap); // gros exercices du haut : 3 séries au plus (séances raccourcies, 2026-12-08)
     if (light) n = Math.max(2, n - 1); // semaine allégée (réglage gardé des anciens bilans) : une série de moins et −10 %
     const pct = (main ? W.pct : Math.min(W.pct, W.accPct ?? W.pct)) * (light ? .9 : 1);
     let set, capNote = '';
@@ -3122,10 +3131,16 @@ function progSession(w, d) {
       if (lp && lp.w >= used && lp.minR >= rr + 2 && bigStep && lp.minR < 25) capNote += ` · la dernière fois : ${lp.minR} reps partout à ${fmtKg(lp.w)} kg. Le cran suivant (+${fmtKg(kgStep(name))} kg, soit +${Math.round(kgStep(name) / used * 100)} %) est trop gros d'un coup : garde la charge et ajoute des reps jusqu'à 25, puis monte d'un cran en repartant vers 10 à 12 reps (Schoenfeld 2021 : jusqu'à 30 reps, tout fait grossir si tu finis près de l'échec)`;
       else if (lp && lp.w >= used && lp.minR >= rr + 2) capNote += used < capKg(used + kgStep(name) * 2, name) ? ` · la dernière fois : ${lp.minR} reps partout à ${fmtKg(lp.w)} kg (2 de plus que prévu) ; si ça se répète aujourd'hui, monte d'un cran la fois suivante (règle 2-pour-2, NSCA)` : ` · la dernière fois : ${lp.minR} reps partout → au plafond d'haltère, ralentis la descente (4 s) ou ajoute 1 série`;
     } else set = {w: 0, r: Math.max(rg ? Math.min(rg[0], 8) : 3, Math.min(rg ? rg[1] : 99, Math.round(reps * pct))), s: 0}; // poids du corps : les reps suivent le %
-    return {name, type: sec ? 'time' : 'reps', rest: opt.ss ? 20 : restFor(name, main, sec, PHASES[W.phase].force),
+    return {name, type: sec ? 'time' : 'reps', rest: opt.ss ? 20 : opt.rest || restFor(name, main, sec, PHASES[W.phase].force),
       note: (sideOf(name) ? `${n} séries par ${sideOf(name)} : un côté puis l'autre sans pause, puis le repos ; une ligne = les deux côtés · ` : '')
         + (perDb(name, set.w) ? 'soit ' + perDb(name, set.w) + ' · ' : '') + (ref && !swapped && !(opt.hammer && P.hammer) ? ref : 'avant la pause : ' + fmtSet({w: kg, r: sec ? 0 : reps, s: sec})) + (adj[name] ? ` · ajusté ${adj[name] > 0 ? '+' : ''}${adj[name]} kg` : '') + capNote + (light ? ' · semaine allégée' : ''), sets: Array.from({length: n}, () => ({...set}))};
   });
+  // supersets (Helms, 3e éd. p. 207-208 et 218 : même prise de muscle en 1/2 à 2/3 du temps) : l'exercice marqué ss s'enchaîne
+  // avec le suivant, puis le repos. Seulement des paires SANS changer les disques (une seule paire d'haltères modulables).
+  for (let i = 0; i + 1 < ex.length; i++) if ((D.ex[i][7] || {}).ss) {
+    ex[i].note = `superset avec ${ex[i + 1].name} : enchaîne sans repos · ` + ex[i].note;
+    ex[i + 1].note = `superset : juste après ${ex[i].name}, puis repos · ` + ex[i + 1].note;
+  }
   return {name: `Programme S${w + 1} – ${DAYS[progDow(w, d)]} : ${D.name}`, exercises: [warm(), ...ex]};
 }
 // dernière performance enregistrée sur un exercice (séances de l'app) : charge la plus basse et reps minimales des séries de travail
