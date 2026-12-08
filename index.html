@@ -1279,11 +1279,23 @@ async function ghCheck() {
   try { const r = await ghApi('GET', ''); return r.status === 200 ? '' : ghError(r.status); }
   catch (e) { return ghError(0); }
 }
+// Une erreur qui n'est pas une réponse de GitHub ({status}) : réseau coupé, délai dépassé, ou bug de l'appli. Avant le 2026-12-08,
+// tout finissait en « Pas d'internet » et un bug restait invisible (« rien n'est affiché », envois arrêtés depuis le 02/12).
+function ghErrText(e) {
+  if (e && e.status !== undefined) return ghError(e.status);
+  if (e && e.name === 'AbortError') return 'GitHub n\'a pas répondu en 20 s : réessaie avec une meilleure connexion.';
+  if (e instanceof TypeError && /fetch|network|load failed/i.test(e.message || '')) return 'Pas d\'internet, ou GitHub injoignable : l\'envoi se fera plus tard.';
+  return 'Bug de l\'appli pendant l\'envoi (' + ((e && e.name) || 'erreur') + ' : ' + ((e && e.message) || String(e)) + '). Rien n\'est perdu : envoie ce message pour qu\'il soit corrigé.';
+}
+let ghBusySince = 0;
 async function ghPush(message) {
-  const c0 = ghConf();
-  if (!c0.token) return;
-  if (ghBusy) { ghAgain = true; return; }   // un envoi est en cours : on en refera un juste après, avec les dernières modifications
-  ghBusy = true; ghMsg = '';
+  const c0 = ghConf(), manual = message === 'Sauvegarde manuelle';
+  if (!c0.token) { if (manual) toast('Pas de clé GitHub dans cette appli : colle-la dans Plus › Routines', 4500); return; }
+  // un envoi est en cours : on en refera un juste après. Mais un envoi « en cours » depuis plus d'une minute est coincé
+  // (appli mise en veille pendant l'envoi…) : on le libère au lieu d'ignorer tous les appuis suivants.
+  if (ghBusy && Date.now() - ghBusySince < 60000) { ghAgain = true; if (manual) toast('Un envoi est déjà en cours…'); return; }
+  ghBusy = true; ghBusySince = Date.now(); ghMsg = '';
+  if (manual) { toast('Envoi vers GitHub…'); if (view === 'routines') rerender(); }
   let ok = false, merged = false;
   try {
     if (c0.blocked) throw {status: -3};
@@ -1298,6 +1310,7 @@ async function ghPush(message) {
         ghBaseSet(base);
         if (REV !== rev0) ghAgain = true;
         setSync('gh'); ok = true;
+        if (manual) toast('✓ Envoyé sur GitHub (' + S.history.length + ' séances)', 3500);
         return;
       }
       // le fichier a changé ailleurs (ou n'est pas connu ici) : on le relit et on FUSIONNE, on n'écrase jamais
@@ -1317,9 +1330,10 @@ async function ghPush(message) {
     }
     throw {status: 409};
   } catch (e) {
-    ghMsg = ghError(e && e.status !== undefined ? e.status : 0);
-    ghSet({pending: true, error: ghMsg});
+    ghMsg = ghErrText(e);
+    ghSet({pending: true, error: ghMsg, errorAt: new Date().toISOString()});
     setSync('err');
+    if (manual) toast('⚠ ' + ghMsg, 6000);
   } finally {
     ghBusy = false;
     if (merged) { toast('Fusion avec GitHub : les données des deux appareils sont réunies', 3500); rerender(); }
@@ -1362,7 +1376,8 @@ function ghCard() {
   return `<div class="card rt" id="ghcard"><div class="row"><div style="flex:1;min-width:0"><div class="exname">Sauvegarde GitHub (privée)</div>
       <div class="small muted">${esc(c.repo)} · dernier envoi : ${esc(when)}</div></div>
       <span class="chipinfo ${c.pending ? 'warn' : 'ok'}">${ghBusy ? '⏳ Envoi…' : c.pending ? '⏳ À envoyer' : '✓ À jour'}</span></div>
-    ${c.error && c.pending ? `<p class="small" style="font-weight:700">⚠ ${esc(c.error)}</p>` : ''}
+    ${c.error && c.pending ? `<p class="small" style="font-weight:700">⚠ ${esc(c.error)}${c.errorAt ? ' <span class="muted">(' + esc(fmtDate(c.errorAt, {day: 'numeric', month: 'short'})) + ' à ' + esc(new Date(c.errorAt).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})) + ')</span>' : ''}</p>` : ''}
+    <p class="small muted" style="margin:6px 0 0">${S.history.length} séance(s) dans cette appli${c.pending && !ghBusy ? ' · pas encore toutes envoyées' : ''}.</p>
     <div class="row" style="margin-top:12px">
       <button class="btn primary" data-act="ghpush" ${ghBusy ? 'disabled' : ''}>⬆ Envoyer maintenant</button>
       <button class="btn" data-act="ghpull" ${ghBusy ? 'disabled' : ''}>⬇ Récupérer depuis GitHub</button>
@@ -1381,7 +1396,7 @@ async function ghSaveKey() {
   // des données existent déjà sur GitHub (nouveau téléphone, réinstallation) ? on demande quoi garder. Lecture impossible = on n'envoie RIEN.
   let remote = null;
   try { remote = await ghPull(); }
-  catch (e) { ghMsg = ghError(e && e.status !== undefined ? e.status : 0); ghSet({pending: true, error: ghMsg}); return render(); }
+  catch (e) { ghMsg = ghErrText(e); ghSet({pending: true, error: ghMsg, errorAt: new Date().toISOString()}); return render(); }
   if (remote) {
     const chk = cleanBackup(remote.data);
     if (chk.err) { ghMsg = ghError(-2) + ' (' + chk.err + ')'; ghSet({pending: true, error: ghMsg}); return render(); }
@@ -1415,7 +1430,7 @@ function ghApply(remote) {
 }
 async function ghAskPull() {
   let remote;
-  try { remote = await ghPull(); } catch (e) { ghMsg = ghError(e && e.status !== undefined ? e.status : 0); return render(); }
+  try { remote = await ghPull(); } catch (e) { ghMsg = ghErrText(e); toast('⚠ ' + ghMsg, 6000); return render(); }
   if (!remote) { toast('Rien sur GitHub pour l\'instant : envoie d\'abord tes données'); return; }
   const chk = cleanBackup(remote.data);
   if (chk.err) { ghMsg = ghError(-2) + ' (' + chk.err + ')'; return render(); }
