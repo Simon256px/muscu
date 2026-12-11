@@ -706,7 +706,7 @@ nav .navstart .ns-ic{display:none}
 .hw-d b{font-size:16px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%}
 .hw-d.today b{background:var(--accent);color:#fff}
 .hw-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:transparent;vertical-align:1px}
-.hw-dot.ok{background:var(--moss)} .hw-dot.plan{background:#a1a1aa} .hw-dot.cardio{background:#2f6fdf} .hw-dot.rest{background:#a78bfa}
+.hw-dot.ok{background:var(--moss)} .hw-dot.plan{background:#a1a1aa} .hw-dot.cardio{background:#2f6fdf} .hw-dot.off{background:#14b8a6} .hw-dot.rest{background:#a78bfa} .rd-off{margin:0;align-self:center}
 .hw-today.rd{margin-bottom:8px} .rd-act{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px} .rd-act .btn{flex:1 1 auto}
 .hw-btns{gap:6px;flex-wrap:nowrap} .hw-btns .hw-other{flex:1;min-width:0}
 .mc{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
@@ -1620,12 +1620,12 @@ function homeWeek() {
   const P = progState(), planned = new Map();
   progDates().forEach((dt, k) => { const key = Math.floor(k / PROG_DAYS.length) + '-' + (k % PROG_DAYS.length); if (!P.done[key]) planned.set(isoDay(dt), key); });
   const did = new Map();
-  for (const x of allSessions()) { const k = isoDay(new Date(x.date)); did.set(k, (did.get(k) || '') + (x.kind === 'cardio' ? 'c' : 'm')); }
+  for (const x of allSessions()) { const k = isoDay(new Date(x.date)); did.set(k, (did.get(k) || '') + (x.kind === 'cardio' ? 'c' : x.kind === 'off' ? 'o' : 'm')); }
   let nDone = 0, nPlan = 0;
   const cols = Array.from({length: 7}, (_, i) => {
     const d = new Date(mon); d.setDate(d.getDate() + i); const k = isoDay(d), dd = did.get(k) || '';
     if (dd.includes('m')) nDone++; if (planned.has(k) || dd.includes('m')) nPlan++;
-    const dot = dd.includes('m') ? 'ok' : dd.includes('c') ? 'cardio' : (S.rest || {})[k] ? 'rest' : planned.has(k) && k >= T ? 'plan' : '';
+    const dot = dd.includes('m') ? 'ok' : dd.includes('c') ? 'cardio' : dd.includes('o') ? 'off' : (S.rest || {})[k] ? 'rest' : planned.has(k) && k >= T ? 'plan' : '';
     return `<div class="hw-d ${k === T ? 'today' : ''}"><span class="hw-n">${DAY2[i]}</span><b>${d.getDate()}</b><i class="hw-dot ${dot}"></i></div>`;
   }).join('');
   const lbl = HW === 0 ? 'Cette semaine' : HW === -1 ? 'Semaine dernière' : HW === 1 ? 'Semaine prochaine' : `Semaine du ${fmtDate(mon, {day: 'numeric', month: 'short'})}`;
@@ -1647,7 +1647,7 @@ function homeWeek() {
   return `<div class="card hw"><div class="hw-head"><button class="btn ghost" data-act="hwweek" data-v="-1" aria-label="Semaine précédente">‹</button><b>${lbl}</b>
       <button class="btn ghost" data-act="hwweek" data-v="1" aria-label="Semaine suivante">›</button></div>
     <div class="hw-days">${cols}</div>
-    <p class="hw-sum muted small">${nDone} séance${nDone > 1 ? 's' : ''} de muscu faite${nDone > 1 ? 's' : ''}${nPlan ? ' sur ' + nPlan + ' prévue' + (nPlan > 1 ? 's' : '') : ''} · <i class="hw-dot ok"></i> faite <i class="hw-dot plan"></i> prévue <i class="hw-dot cardio"></i> cardio <i class="hw-dot rest"></i> repos</p>
+    <p class="hw-sum muted small">${nDone} séance${nDone > 1 ? 's' : ''} de muscu faite${nDone > 1 ? 's' : ''}${nPlan ? ' sur ' + nPlan + ' prévue' + (nPlan > 1 ? 's' : '') : ''} · <i class="hw-dot ok"></i> faite <i class="hw-dot plan"></i> prévue <i class="hw-dot cardio"></i> cardio <i class="hw-dot off"></i> abdos <i class="hw-dot rest"></i> repos</p>
     ${HW === 0 ? restDayCard() : ''}${row}<div class="row hw-btns"><button class="btn ghost hw-other" data-go="routines">⇄ Autre séance</button><button class="btn ghost hw-other" data-act="mopen">📅 Voir le mois</button></div></div>`;
 }
 
@@ -1658,7 +1658,7 @@ const CARDIO_KINDS = ['Marche rapide en côte', 'Vélo', 'Course à pied', 'Rame
 const CARDIO_MIN = 25, CARDIO_PER_WEEK = 2;
 function dayStatus(k) {
   const ss = allSessions().filter(x => isoDay(new Date(x.date)) === k);
-  return {m: ss.some(x => x.kind !== 'cardio'), c: ss.filter(x => x.kind === 'cardio'), rest: !!(S.rest || {})[k]};
+  return {m: ss.some(x => x.kind !== 'cardio' && x.kind !== 'off'), c: ss.filter(x => x.kind === 'cardio'), o: ss.filter(x => x.kind === 'off'), rest: !!(S.rest || {})[k]};
 }
 function restDayCard() {
   const T = isoDay(new Date()), st = dayStatus(T), L = S.cardioLive;
@@ -1669,12 +1669,15 @@ function restDayCard() {
   const pn = progNext(); if (pn && isoDay(progDate(pn[0], pn[1])) === T) return ''; // séance de muscu prévue aujourd'hui
   const mon = mondayOf(new Date()), nC = allSessions().filter(x => x.kind === 'cardio' && new Date(x.date) >= mon).length;
   const wk = `<span class="muted small">Cardio cette semaine : ${nC} / ${CARDIO_PER_WEEK} · ${CARDIO_MIN} min de marche rapide en côte ou de vélo</span>`;
+  // abdos + étirements (2026-12-11) : se cumulent avec le cardio ou le repos
+  const off = st.o.length ? `<p class="rd-off muted small">✓ ${OFF_TITLE} faits aujourd'hui (${esc(fmtDur(st.o[0].dur))})</p>`
+    : `<button class="btn" data-act="offstart">🧘 ${OFF_TITLE} · ≈ ${offMinutes()} min</button>`;
   if (st.c.length) return `<div class="hw-today rd"><span class="hw-ic">✅</span><div class="hw-t"><span class="muted small">Aujourd'hui</span>
-      <b>Cardio fait : ${esc(st.c.map(x => x.title + ' · ' + fmtDur(x.dur)).join(', '))}</b>${wk}</div></div>`;
+      <b>Cardio fait : ${esc(st.c.map(x => x.title + ' · ' + fmtDur(x.dur)).join(', '))}</b>${wk}</div></div><div class="rd-act">${off}</div>`;
   if (st.rest) return `<div class="hw-today rd"><span class="hw-ic">😴</span><div class="hw-t"><span class="muted small">Aujourd'hui</span><b>Repos noté</b>${wk}</div>
-      <button class="btn ghost" data-act="restoff">Annuler</button></div>`;
-  return `<div class="hw-today rd"><span class="hw-ic">🌿</span><div class="hw-t"><span class="muted small">Aujourd'hui · pas de muscu prévue</span><b>Cardio ou repos ?</b>${wk}</div></div>
-    <div class="rd-act"><button class="btn primary" data-act="cdpick">🏃 Démarrer le cardio</button><button class="btn" data-act="reston">😴 Je me repose</button><button class="btn ghost" data-act="actadd">Déjà fait</button></div>`;
+      <button class="btn ghost" data-act="restoff">Annuler</button></div><div class="rd-act">${off}</div>`;
+  return `<div class="hw-today rd"><span class="hw-ic">🌿</span><div class="hw-t"><span class="muted small">Aujourd'hui · pas de muscu prévue</span><b>Cardio, abdos ou repos ?</b>${wk}</div></div>
+    <div class="rd-act"><button class="btn primary" data-act="cdpick">🏃 Démarrer le cardio</button>${off}<button class="btn" data-act="reston">😴 Je me repose</button><button class="btn ghost" data-act="actadd">Déjà fait</button></div>`;
 }
 function cardioPick() {
   modal(`<h2 style="margin-top:0">🏃 Démarrer le cardio</h2>
@@ -1692,6 +1695,48 @@ function cardioStop() {
   if (S.rest) delete S.rest[isoDay(t)];
   save(); render(); toast('Cardio enregistré : ' + fmtDur(sec));
   ghPush('Cardio du ' + fmtDate(t, {day: 'numeric', month: 'short', year: 'numeric'}) + ' : ' + L.kind);
+}
+
+/* ---------- Jours sans muscu : abdos + étirements (demande du 2026-12-11) ---------- */
+// Une courte séance (kind 'off') proposée les jours sans muscu, en plus du cardio ou du repos. Rien en appui sur les mains
+// (poignet fragile) : abdos sur le dos ou sur l'avant-bras, bird dog sur les poings. Abdos : crunch (Delavier p. 171-172 ;
+// Contreras p. 66), dead bug (Contreras p. 70), gainage latéral et bird dog du « Big 3 » de McGill (Back Mechanic p. 102-103 :
+// tenues de 8 à 10 s). Étirements statiques de 30 s (Fleck & Kraemer p. 181-182) les jours SANS muscu : juste avant une séance,
+// ils font perdre de la force (Helms 3e éd. p. 244) ; ils n'enlèvent pas les courbatures (Schoenfeld p. 156 ; INSEP ch. 29).
+// [nom, type, séries, reps ou secondes, repos (s), secondes par rep (pour la durée), consigne]
+const OFF_TITLE = 'Abdos + étirements';
+const OFF_DAY = [
+  ['Crunch', 'reps', 3, 15, 30, 3, 'Mains sur la poitrine, pas derrière la nuque : enroule le haut du dos en rapprochant le sternum du bassin, expire en montant, bas du dos au sol. Garde 2 ou 3 reps de marge. Quand les 3 séries passent à 20, ralentis la descente (3 s).'],
+  ['Dead bug', 'reps', 2, 12, 30, 3, '12 reps = 6 par côté, en alternant. Bas du dos collé au sol du début à la fin ; s\'il décolle, tends la jambe moins loin.'],
+  ['Gainage latéral', 'time', 2, 20, 30, 0, 'Sur l\'avant-bras, coude sous l\'épaule : le poignet ne porte rien. 20 s d\'un côté puis de l\'autre (ou 2 × 10 s : McGill préfère les tenues courtes).'],
+  ['Bird dog', 'reps', 2, 4, 30, 8, 'Sur les POINGS fermés (poignet droit, jamais la main à plat) ou sur les avant-bras. Tends un bras et la jambe opposée, tiens 8 s, change de côté : 4 par côté. Dos plat, ne cambre pas.'],
+  ['Étirement des mollets (marche)', 'time', 1, 30, 0, 0, '30 s par jambe, genou tendu, sans rebondir ; tiens-toi au mur ou à la rampe.'],
+  ['Étirement des fléchisseurs de hanche', 'time', 1, 30, 0, 0, '30 s par jambe. Un coussin sous le genou au sol ; mains sur les hanches ou sur la cuisse avant.'],
+  ['Étirement des ischios (allongé)', 'time', 1, 30, 0, 0, '30 s par jambe. Serviette ou ceinture sous le pied : tu tires avec les bras, poignets droits.'],
+  ['Étirement des fessiers (allongé)', 'time', 1, 30, 0, 0, '30 s par jambe. Cheville sur le genou opposé, tire la cuisse du dessous vers toi.'],
+  ['Étirement des pectoraux (porte)', 'time', 1, 30, 0, 0, '30 s par bras. Avant-bras à plat contre l\'encadrement (la main ne pousse pas), coude à hauteur d\'épaule, avance le buste.'],
+];
+// tes valeurs de la dernière fois (reps ou secondes que tu as montées pendant la séance) sont reprises : la progression suit
+function offSession() {
+  const last = S.history.filter(h => h.kind === 'off').sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  return {name: OFF_TITLE, exercises: OFF_DAY.map(([name, type, n, v, rest, , note]) => {
+    const prev = last && (last.ex || []).find(e => e.name === name);
+    const best = prev && prev.sets && prev.sets.length ? Math.max(...prev.sets.map(x => +(type === 'time' ? x.s : x.r) || 0)) : 0;
+    const val = best || v;
+    return {name, type, rest, note, sets: Array.from({length: n}, () => type === 'time' ? {w: 0, r: 0, s: val} : {w: 0, r: val, s: 0})};
+  })};
+}
+// durée : effort (× 2 pour un exercice à un côté) + repos + 15 s pour passer d'un exercice à l'autre
+function offMinutes() {
+  let s = 0;
+  for (const [name, type, n, v, rest, per] of OFF_DAY) s += 15 + n * ((type === 'time' ? v : v * per) * (sideOf(name) ? 2 : 1) + rest);
+  return Math.round(s / 60);
+}
+function startOff() {
+  if (S.active) return go('session');
+  const r = offSession();
+  S.active = {id: uid(), routineId: null, kind: 'off', title: r.name, startedAt: Date.now(), pausedAt: null, pausedTotal: 0, ex: r.exercises.map(newActiveEx)};
+  save(); closeModal(); go('session');
 }
 
 /* ---------- Le mois en un coup d'œil (demande du 2026-11-28) ---------- */
@@ -1712,7 +1757,7 @@ function monthSheet() {
     if (!fut && sk) { kSum += sk; kN++; }
     if (W[k] != null) { if (w0 == null) w0 = W[k]; w1 = W[k]; }
     const plan = planned.has(k) && k >= T; if (plan) nPlan++;
-    const ic = [st.m ? '🏋️' : '', st.c.length ? '🏃' : '', st.rest ? '😴' : ''].join('') || (plan ? '<i class="hw-dot plan"></i>' : '');
+    const ic = [st.m ? '🏋️' : '', st.c.length ? '🏃' : '', st.o.length ? '🧘' : '', st.rest ? '😴' : ''].join('') || (plan ? '<i class="hw-dot plan"></i>' : '');
     const fc = !sk || fut ? '' : sk > tg.k * 1.1 ? 'hi' : sk >= tg.k * .9 ? 'ok' : 'lo';
     cells.push(`<button type="button" class="mc-d ${k === T ? 'today' : ''} ${fut ? 'fut' : ''}" ${fut ? 'disabled' : `data-act="mvday" data-day="${k}"`}
       aria-label="${esc(fmtDate(new Date(k + 'T12:00'), {weekday: 'long', day: 'numeric'}))}"><b>${d}</b><span class="mc-i">${ic}</span>${fc ? `<i class="mc-f ${fc}"></i>` : ''}</button>`);
@@ -1724,7 +1769,7 @@ function monthSheet() {
     <div class="hw-head"><button class="btn ghost" data-act="mvmove" data-v="-1" aria-label="Mois précédent">‹</button><b>${esc(title.charAt(0).toUpperCase() + title.slice(1))}</b>
       <button class="btn ghost" data-act="mvmove" data-v="1" ${isCur ? 'disabled' : ''} aria-label="Mois suivant">›</button></div>
     <div class="mc">${DAY2.map(x => `<span class="mc-h">${x}</span>`).join('')}${cells.join('')}</div>
-    <p class="small muted mc-leg">🏋️ muscu · 🏃 cardio · 😴 repos · <i class="hw-dot plan"></i> prévue · calories : <i class="mc-f ok"></i> dans l'objectif <i class="mc-f lo"></i> en dessous <i class="mc-f hi"></i> au-dessus</p>
+    <p class="small muted mc-leg">🏋️ muscu · 🏃 cardio · 🧘 abdos + étirements · 😴 repos · <i class="hw-dot plan"></i> prévue · calories : <i class="mc-f ok"></i> dans l'objectif <i class="mc-f lo"></i> en dessous <i class="mc-f hi"></i> au-dessus</p>
     <div class="stats mc-stats">${stat('Muscu', `${nM} séance${nM > 1 ? 's' : ''}${isCur && nPlan ? ` <small>(+${nPlan} prévue${nPlan > 1 ? 's' : ''})</small>` : ''}`)}
       ${stat('Cardio', `${nC} · ${fmtDur(cSec)}`)}${stat('Repos notés', nR)}
       ${stat('Calories / jour', kN ? Math.round(kSum / kN).toLocaleString('fr-FR') + ' <small>kcal</small>' : '—')}
@@ -2061,7 +2106,7 @@ function foodEdit(day, id) {
 /* ---------- Stats › Corps (façon Cal AI « Progrès ») et Stats › Nourriture ---------- */
 let SVT = 'all', BR = 90;
 function weekStreak() {
-  const wk = [...new Set(allSessions().filter(x => x.kind !== 'cardio').map(x => isoDay(mondayOf(new Date(x.date)))))].sort();
+  const wk = [...new Set(allSessions().filter(x => x.kind !== 'cardio' && x.kind !== 'off').map(x => isoDay(mondayOf(new Date(x.date)))))].sort();
   const has = new Set(wk); let n = 0; const m = mondayOf(new Date());
   if (!has.has(isoDay(m))) m.setDate(m.getDate() - 7);
   while (has.has(isoDay(m))) { n++; m.setDate(m.getDate() - 7); }
@@ -2414,6 +2459,10 @@ const POSEQ = {
   deadbug: {p:[56,88], t:[180,0], h:-160, l1:[-5,-5], l2:[-90,0], a1:[-90,-90], a2:[175,175], x:['floor']},
   pronedown: {p:[40,88], t:[0,0], h:-20, l1:[180,180], l2:[180,180], f:[150,150], a1:[0,0], a2:[0,0], x:['floor']},
   superman: {p:[40,88], t:[-8,0], h:-28, l1:[190,190], l2:[190,190], f:[150,150], a1:[-12,-12], a2:[-12,-12], x:['floor']},
+  // ---------- étirements des jours off (2026-12-11) : positions tenues, sans appui sur les mains (poignet fragile) ----------
+  sthip: {an:['F1',62,89], t:[-84,0], h:-84, l1:[5,95], l2:[107,190], f:[null,40], a1:[92,92], a2:[90,90], x:['floor']},
+  stham: {p:[46,88], t:[180,0], h:-160, l1:[-90,-90], l2:[0,0], a1:[-55,-62], a2:[-55,-62], x:['floor']},
+  stpec: {an:['F1',47,89], t:[-90,0], h:-90, l1:[90,90], l2:[53,88.4,-1], a1:[180,-90], a2:[90,90], x:['pl:29.5,0,29.5,92']},
   // ---------- cardio ----------
   jump: {p:[50,42], t:[-90,0], h:-90, l1:[42,74,-1], l2:[58,74,-1], a1:[-135,-140], a2:[-45,-40], x:['floor'], fv:1},
   run: {p:[48,48], t:[-82,0], h:-84, l1:[35,100], l2:[120,200], a1:[135,45], a2:[35,-55], x:['floor']},
@@ -2512,6 +2561,7 @@ const FRAMES = {
   pushelev: ['pushelev', 'pushelevdown'],
   hipthrust1: ['thrust1down', 'hipthrust1'],
   calf1: ['calf1down', 'calf1'],
+  stcalf: ['calf1down'], sthip: ['sthip'], stham: ['stham'], stglute: ['lying'], stpec: ['stpec'],
 };
 /*FIN-SQUELETTE*/
 // [nom, pose, zone, muscles, consigne] — zone : legs jambes · push poussée · pull tirage · core tronc · cardio
@@ -2619,6 +2669,12 @@ const EXINFO = Object.fromEntries([
   ['Superman','superman','core','Bas du dos','Allongé sur le ventre, décolle bras et jambes en même temps.'],
   ['Mountain climber','mountain','core','Abdos, cardio','En position de pompe, ramène les genoux vers la poitrine en alternant vite.'],
   ['Chien tête en bas','downdog','core','Étirement dos et jambes','Mains et pieds au sol, fesses en l\'air, pousse les talons vers le sol.'],
+  // étirements des jours off (2026-12-11) : tenus 30 s par côté, sans appui sur les mains
+  ['Étirement des mollets (marche)','stcalf','core','Mollets (étirement)','Avant du pied sur une marche, genou tendu : laisse descendre le talon et tiens, sans rebondir.'],
+  ['Étirement des fléchisseurs de hanche','sthip','core','Avant de la hanche (étirement)','Genou arrière au sol, bassin rentré : serre la fesse de la jambe arrière et avance doucement le bassin.'],
+  ['Étirement des ischios (allongé)','stham','core','Arrière des cuisses (étirement)','Sur le dos, serviette sous le pied : monte la jambe tendue jusqu\'à sentir l\'étirement, l\'autre jambe reste au sol.'],
+  ['Étirement des fessiers (allongé)','stglute','core','Fessiers (étirement)','Sur le dos, cheville posée sur le genou opposé : ramène les deux jambes vers toi.'],
+  ['Étirement des pectoraux (porte)','stpec','core','Pectoraux, avant de l\'épaule (étirement)','Avant-bras contre l\'encadrement d\'une porte, coude à hauteur d\'épaule, poignet droit : avance doucement le buste.'],
   ['Jumping jack','jump','cardio','Cardio','Saute en écartant bras et jambes, puis referme.'],
   ['Montées de genoux','run','cardio','Cardio','Cours sur place en montant les genoux à la hauteur des hanches.'],
   ['Course','run','cardio','Cardio, jambes','Allure où tu peux encore parler.'],
@@ -2772,11 +2828,11 @@ function saveSession() {
       re.sets = e.sets.map(x => e.type === 'time' ? {w: +x.w || 0, r: 0, s: +x.s || 0} : {w: +x.w || 0, r: +x.r || 0, s: 0});
     }
   }
-  S.history.unshift({id: a.id, src: 'app', title: a.title, date: new Date(a.startedAt).toISOString(), dur,
+  S.history.unshift({id: a.id, src: 'app', ...(a.kind ? {kind: a.kind} : {}), title: a.title, date: new Date(a.startedAt).toISOString(), dur,
     ex: ex.map(({name, sets}) => ({name, sets}))});
   if (a.prog) progState().done[a.prog] = a.id;
   S.active = null; stopRest(); save(); closeModal();
-  toast('Séance enregistrée 💪'); go(a.prog ? 'program' : 'history');
+  toast('Séance enregistrée 💪'); go(a.prog ? 'program' : a.kind === 'off' ? 'home' : 'history');
   ghPush('Séance du ' + fmtDate(a.startedAt, {day: 'numeric', month: 'short', year: 'numeric'}) + ' : ' + a.title);
 }
 
@@ -3092,7 +3148,9 @@ const repRange = name => REP_RANGE[name] || (ISOLATION.has(name) ? [12, 20] : nu
 // prend plus de temps, d'où un repos un peu plus long (NSCA p. 1257). Une ligne de série = les deux côtés.
 const SIDE = {'Rowing un bras (haltère)': 'bras', 'Squat bulgare (haltère)': 'jambe', 'Fente arrière (haltère)': 'jambe',
   'Soulevé de terre roumain une jambe (haltère)': 'jambe', 'Hip thrust une jambe (haltère)': 'jambe', 'Mollets une jambe': 'jambe',
-  'Gainage latéral': 'côté', 'Dumbbell Suitcase': 'côté'};
+  'Gainage latéral': 'côté', 'Dumbbell Suitcase': 'côté', 'Bird dog': 'côté', 'Étirement des mollets (marche)': 'jambe',
+  'Étirement des fléchisseurs de hanche': 'jambe', 'Étirement des ischios (allongé)': 'jambe', 'Étirement des fessiers (allongé)': 'jambe',
+  'Étirement des pectoraux (porte)': 'bras'};
 const sideOf = name => SIDE[name] || '';
 // 2026-12-08 : exercices secondaires polyarticulaires à 2 min. Helms (3e éd. p. 206-207) : au-delà d'environ 90 s, la différence
 // de prise de muscle devient négligeable (méta-analyse de Singer 2024) ; les gros exercices du jour gardent 2,5 à 3 min.
@@ -3339,6 +3397,8 @@ const MUSCLES = {
   'Mollets une jambe': {p: ['calves'], s: []}, 'Extension poignets (haltère)': {p: ['forearms'], s: []}, 'Marche du fermier (haltère)': {p: ['forearms', 'traps'], s: ['abs', 'obliques', 'calves']},
   'Dumbbell Suitcase': {p: ['obliques', 'lowback'], s: ['forearms', 'glute_med']}, 'Gainage latéral': {p: ['obliques'], s: ['glute_med', 'abs', 'lowback']},
 };
+// les étirements des jours off ne comptent pas comme des séries de muscu (2026-12-11)
+for (const [name] of OFF_DAY) if (/^Étirement/.test(name)) MUSCLES[name] = {p: [], s: []};
 const MUSCLE_NAMES = {pecs: 'Pectoraux', delt_a: 'Avant d\'épaule', delt_l: 'Épaule (côté)', delt_p: 'Arrière d\'épaule', biceps: 'Biceps', triceps: 'Triceps',
   forearms: 'Avant-bras', abs: 'Abdos', obliques: 'Obliques', quads: 'Quadriceps', adductors: 'Adducteurs', traps: 'Trapèzes', upperback: 'Haut du dos',
   lats: 'Grand dorsal', lowback: 'Bas du dos', glutes: 'Fessiers', glute_med: 'Moyen fessier', hamstrings: 'Ischios', calves: 'Mollets'};
@@ -4325,6 +4385,12 @@ const PRINCIPES = [
     ok: [['attia', 'chapitres VO2max et force'], ['lyon', 'le muscle comme organe']],
     nu: [['lieberman', 'Nos ancêtres chasseurs-cueilleurs étaient minces et assez forts, pas massifs : être énorme n\'a rien de « naturel » ni de nécessaire. Être fort et actif, oui.'], ['helms3', 'p. 36 : le cardio fait moins d\'interférence après la muscu qu\'avant, encore moins à 3 h d\'écart, et le moins un autre jour ; préférer vélo, rameur, natation ; 20 à 30 min'], ['schoenfeld', 'p. 164 et 174 : le cardio ajouté peut freiner la prise de muscle, surtout en gros volume ; chez des débutants, le vélo fait même un peu grossir les jambes, plus que la marche ou la course'], ['a_mathieu2022', 'rugbymen : un fractionné en course 4 h avant la muscu a rendu la séance plus pénible (effort ressenti, bien-être) qu\'à vélo, sans baisser les performances mesurées']],
     ko: []},
+  {t: 'Jours off : abdos et étirements', lvl: 2,
+    d: 'Les jours sans muscu, l\'accueil te propose une séance courte : 4 exercices d\'abdos sans appui sur les mains (poignet), puis 5 étirements tenus 30 s par côté. Elle se cumule avec le cardio ou le repos. Les étirements, ces jours-là ou après le cardio : jamais juste avant une séance de muscu.',
+    m: 'Les abdos se travaillent comme les autres muscles : des séries assez dures, en enroulant le haut du dos plutôt qu\'en relevant tout le buste. McGill ajoute des exercices tenus courts qui renforcent le tronc en ménageant le dos. Un étirement tenu 30 s fait gagner de l\'amplitude, surtout parce que tu supportes mieux la sensation d\'étirement ; juste avant l\'effort, il rend le muscle moins capable de se contracter fort.',
+    ok: [['mcgill', 'p. 102-103 : le « Big 3 » (curl-up, gainage latéral, bird dog), tenues de 8 à 10 s'], ['delavier', 'p. 171-172 : enrouler le dos (crunch) pour ne pas comprimer l\'arrière des lombaires'], ['contreras', 'p. 66 et 70 (éd. papier) : crunch et dead bug'], ['fleck', 'p. 181-182 : un étirement statique de 30 s suffit ; la tension baisse surtout dans les 20 premières secondes']],
+    nu: [['helms3', 'p. 244-245 : des étirements statiques juste avant la séance font perdre de la force ; une méta-analyse de 2025 (15 essais, plus de 9 000 personnes) ne trouve pas d\'effet des étirements seuls sur les blessures'], ['fleck', 'p. 181 : le gain d\'amplitude viendrait surtout d\'une meilleure tolérance à l\'étirement'], ['schoenfeld', 'p. 156 : les étirements ne réduisent pas les courbatures']],
+    ko: [['insepreco', 'ch. 29 : pour l\'INSEP (2013), les étirements n\'effacent pas les courbatures mais restent indispensables contre les claquages et tendinopathies ; la méta-analyse de 2025 citée par Helms ne trouve pas cet effet']]},
 ];
 
 // Débats entre livres : [sujet, position A, position B, ce qu'on en fait]
@@ -4907,7 +4973,7 @@ function dayPage(day) {
   // les 14 derniers jours, pour naviguer
   const rows = Array.from({length: 14}, (_, i) => dayShift(today, -i)).map(d => {
     const n = allSessions().filter(x => isoDay(new Date(x.date)) === d), jj = (S.journal || {})[d];
-    const icons = [n.some(x => x.kind !== 'cardio') ? '🏋️' : '', n.some(x => x.kind === 'cardio') ? '🏃' : '', (S.rest || {})[d] ? '😴' : '', jj ? '📝' : '', W[d] != null ? `⚖️ ${kgf(W[d])}` : ''].filter(Boolean).join(' ');
+    const icons = [n.some(x => x.kind !== 'cardio' && x.kind !== 'off') ? '🏋️' : '', n.some(x => x.kind === 'cardio') ? '🏃' : '', n.some(x => x.kind === 'off') ? '🧘' : '', (S.rest || {})[d] ? '😴' : '', jj ? '📝' : '', W[d] != null ? `⚖️ ${kgf(W[d])}` : ''].filter(Boolean).join(' ');
     return `<button type="button" class="dayrow ${d === day ? 'on' : ''}" data-act="dayopen" data-day="${d}"><span>${esc(fmtDate(new Date(d + 'T12:00'), {weekday: 'short', day: 'numeric', month: 'short'}))}</span><span class="muted">${icons || '—'}</span></button>`;
   }).join('');
   return h + `<h2>Les 14 derniers jours</h2><div class="card daylist">${rows}</div>`;
@@ -5022,6 +5088,7 @@ document.addEventListener('click', ev => {
     case 'mvmove': MV = Math.min(0, MV + +d.v); return monthSheet();
     case 'mvday': closeModal(); HV.mode = 'day'; HV.day = d.day; return go('history');
     case 'cdpick': return cardioPick();
+    case 'offstart': return startOff();
     case 'cdstart': S.cardioLive = {kind: CARDIO_KINDS[+d.i], start: Date.now()}; if (S.rest) delete S.rest[isoDay(new Date())]; save(); closeModal(); go('home'); return toast('Chrono lancé : bon cardio !');
     case 'cdstop': return cardioStop();
     case 'cdcancel': return confirmBox('Annuler ce cardio sans l\'enregistrer ?', () => { S.cardioLive = null; save(); render(); }, 'Oui, annuler');
